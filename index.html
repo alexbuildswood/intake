@@ -81,6 +81,12 @@ dialog.tall{height:94dvh}dialog::backdrop{background:#000a}
 .wdots{display:flex;gap:10px;align-items:end;padding:8px 0;font-size:13px;color:var(--dim)}.wdots span{text-align:center}.wdots i{display:block;width:24px;height:24px;border-radius:50%;background:var(--card);margin-bottom:3px}.wdots .on i{background:var(--y)}.wdots a{margin-left:auto;color:var(--ink);font-weight:600;font-size:15px;padding:10px 0}
 .cn{display:flex;align-items:center;gap:12px;min-height:58px;border-top:1px solid var(--line);padding-top:10px}.cn small{display:block}.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--dim);flex:none}.dot.on{background:var(--w);border-color:var(--w)}
 #vbox{position:relative}#vbox i{position:absolute;inset:25% 6%;border:3px solid var(--w);border-radius:12px;pointer-events:none}
+.pager{margin-top:10px;border-top:2px solid var(--ink);padding-top:14px}
+.dchips{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}.dchips button{height:44px;border-radius:12px;background:var(--card);text-align:center;font-weight:600;display:grid;place-items:center}.dchips .dn{color:var(--y)}.dchips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lift{border-top:1px solid var(--line);padding:18px 0 10px;margin-top:12px}.lift small{display:block}
+.shead,.srow{display:grid;grid-template-columns:28px 1fr 1fr 48px;gap:10px;align-items:center}.shead{font-size:13px;color:var(--dim);margin-top:12px}.srow{margin-top:8px}.srow input{text-align:center;font-size:18px;font-weight:600;margin:0}.srow.on input{border-color:var(--y)}
+.schk{width:48px;height:46px;border-radius:12px;border:2px solid var(--line);display:grid;place-items:center;color:transparent}.srow.on .schk{background:var(--y);border-color:var(--y);color:#000}
+#rest{position:fixed;left:50%;translate:-50% 0;bottom:calc(74px + env(safe-area-inset-bottom,0px));background:var(--y);color:#000;border-radius:16px;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:8px;z-index:7;white-space:nowrap}#rest[hidden]{display:none}#rest b{font-size:20px;min-width:92px}#rest button{min-height:44px;padding:0 12px;font-weight:600}
 #vid{width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:12px}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-block:16px 6px}
 .tiles>div{background:var(--card);border-radius:16px;position:relative}.tiles .t{display:block;width:100%;padding:11px 12px;min-height:74px}
@@ -106,9 +112,11 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 <nav id="dock" aria-label="Sections" hidden><div></div></nav>
 <button id="fab" type="button" hidden>Add food</button>
 <dialog id="sheet"></dialog>
+<div id="rest" hidden><b role="timer"></b><button data-act="rplus">+15 sec</button><button data-act="rskip">Skip</button></div>
 <div id="toast" role="status" hidden></div>
 <script src="foods.js"></script>
 <script src="engine.js"></script>
+<script src="program.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
