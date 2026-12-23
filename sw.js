@@ -1,5 +1,5 @@
 // Keeps the app opening without a connection. Always prefers the newest files when online.
-const C = 'intake-11';
+const C = 'intake-12';
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'app.js', 'engine.js', 'foods.js', 'zxing.min.js'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
