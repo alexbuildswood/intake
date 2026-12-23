@@ -333,7 +333,7 @@ SH.add = {
 function body() {
   const b = $('#ab'), f = $('#af'); if (!b) return; f.hidden = true;
   if (A.mode === 'Search') {
-    L = find(A.q); const mineN = L.length, cd = A.code && !A.pick ? `<div class="card"><b>Barcode ${esc(A.code)} isn’t matched yet</b><p class="note">Search for it by name and pick it. Intake will remember this barcode for next time.</p></div>` : ''; if (A.web) L = [...L, ...A.web]; const q = A.q.trim();
+    L = find(A.q); const mineN = L.length, cd = A.code && !A.pick ? `<div class="card"><b>Barcode ${esc(A.code)} isn’t matched yet</b><p class="note">Check it against the package. If it’s different, <button class="link" style="min-height:0" data-act="scan">scan again</button>. If it’s right: Search for it by name and pick it. Intake will remember this barcode for next time.</p></div>` : ''; if (A.web) L = [...L, ...A.web]; const q = A.q.trim();
     b.innerHTML = `${cd}${q || !L.length ? '' : '<p class="note">Recent and saved</p>'}${L.length ? `<ul class="list">${L.map((x, i) => (A.web && i === mineN ? '<li><b style="padding:14px 0 6px">Food databases</b></li>' : '') + foodRow(x, i)).join('')}</ul>` : `<p class="note">${q ? 'No match in your saved or built-in foods.' : 'Search for a food to get started.'}</p>`}${q ? `<div class="card" style="display:grid;gap:10px">${HOSTED ? `<button class="btn" data-act="web" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Searching…' : 'Search food databases'}</button>` : ''}${sample ? `<button class="btn" data-act="lookup" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Looking it up…' : `Look up “${esc(q.slice(0, 40))}”`}</button>` : ''}<button class="btn alt" style="background:var(--bg)" data-act="newfood" data-n="${esc(q)}">Create it myself</button>${A.note ? `<p class="note" role="status">${esc(A.note)}</p>` : ''}</div>` : ''}${L.some(x => x.generic) ? '<p class="note">Built-in foods use typical values. Go by the label for packaged ones.</p>' : ''}`;
   } else if (A.mode === 'Quick add') {
     b.innerHTML = `<label>Name<input id="k-n" placeholder="Quick add" autocomplete="off"></label><div class="g3"><label>Protein (g)<input id="k-p" inputmode="decimal"></label><label>Fat (g)<input id="k-f" inputmode="decimal"></label><label>Carbs (g)<input id="k-c" inputmode="decimal"></label></div><label>Calories<input id="k-k" inputmode="decimal" placeholder="Worked out from the macros"></label>`;
@@ -376,33 +376,38 @@ async function web(q) { if (A.busy) return; A.busy = true; A.note = ''; body(); 
 function wide(c) { // 8-digit UPC-E to 12 digits
   if (!/^[01]\d{7}$/.test(c)) return c; const [n, a, b, d, e, f, x, k] = c; return n + (x <= '2' ? a + b + x + '0000' + d + e + f : x === '3' ? a + b + d + '00000' + e + f : x === '4' ? a + b + d + e + '00000' + f : a + b + d + e + f + '0000' + x) + k; }
 let cam = null, found = false;
+const checks = c => { const x = wide(c); if (!/^(\d{8}|\d{12,14})$/.test(x)) return false; const d = [...x].map(Number), k = d.pop(); return (10 - d.reverse().reduce((a, v, i) => a + v * (i % 2 ? 1 : 3), 0) % 10) % 10 === k; };
+// Returns the code once enough frames in a row agree: 3 for full-length codes, 6 for easily misread short ones
+function voter() { let last = '', n = 0, miss = 0; return c => { if (!c) { if (++miss > 8) { last = ''; n = 0; } return ''; } miss = 0; if (!checks(c)) return ''; if (c === last) n++; else { last = c; n = 1; } return n >= (c.length === 8 ? 6 : 3) ? c : ''; }; }
 function unscan() { if (cam) { clearInterval(cam.t); cam.s && cam.s.getTracks().forEach(t => t.stop()); cam = null; } }
 const zx = () => window.ZXing ? Promise.resolve() : new Promise((r, j) => { const e = document.createElement('script'); e.src = 'zxing.min.js'; e.onload = r; e.onerror = j; document.head.append(e); });
 SH_scan();
 function SH_scan() { setTimeout(() => { SH.scan = {
-  html: () => `${top('Scan a barcode')}<div class="sb"><video id="vid" playsinline muted hidden></video><p id="sc-s" role="status">Starting the camera…</p><label>Or take a photo of it<input id="sc-f" type="file" accept="image/*"></label><form id="scf" class="row"><label style="flex:1">Or type the number<input id="sc-n" inputmode="numeric" maxlength="14"></label><button class="btn" style="align-self:end">Look up</button></form></div>`,
+  html: () => `${top('Scan a barcode')}<div class="sb"><div id="vbox" hidden><video id="vid" playsinline muted hidden></video><i></i></div><p id="sc-s" role="status">Starting the camera…</p><label>Or take a photo of it<input id="sc-f" type="file" accept="image/*"></label><form id="scf" class="row"><label style="flex:1">Or type the number<input id="sc-n" inputmode="numeric" maxlength="14"></label><button class="btn" style="align-self:end">Look up</button></form></div>`,
   init: async () => { found = false; const say = t => { const e = $('#sc-s'); if (e) e.textContent = t; };
     $('#sc-f').onchange = async e => { const u = URL.createObjectURL(e.target.files[0]); say('Reading the photo…'); try { await zx(); const r = await new ZXing.BrowserMultiFormatReader(hints()).decodeFromImageUrl(u); code(r.getText()); } catch (_) { say('No barcode found in that photo. Get closer and keep it flat.'); } };
     const me = cam = { t: 0, s: null };
     try {
       await zx(); if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) throw 0;
-      const q = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } } });
+      const q = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } } });
       if (cam !== me) return q.getTracks().forEach(t => t.stop());
       me.s = q; const v = $('#vid'), cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }), R = new ZXing.MultiFormatReader(); R.setHints(hints());
-      v.srcObject = q; v.hidden = false; await v.play(); say('Hold the barcode in view.');
-      me.t = setInterval(() => { if (found || !v.videoWidth) return; cv.width = v.videoWidth; cv.height = v.videoHeight; cx.drawImage(v, 0, 0); try { code(R.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)))).getText()); } catch (_) { } }, 200);
+      v.srcObject = q; v.hidden = false; $('#vbox').hidden = false; await v.play(); say('Fill the box with the barcode, about 6 inches away.');
+      const vote = voter();
+      me.t = setInterval(() => { if (found || !v.videoWidth) return; const W = v.videoWidth, H = v.videoHeight, vis = Math.min(W, H * 4 / 3), vh = Math.min(H, W * 3 / 4), cw = Math.round(vis * .88), ch = Math.round(vh * .5); cv.width = cw; cv.height = ch; cx.drawImage(v, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, cw, ch); let t = ''; try { t = R.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)))).getText(); } catch (_) { } const ok = vote(t); if (ok) code(ok); else if (t) say('Reading ' + t + '… hold still.'); }, 130);
     } catch (_) { if (cam === me) { unscan(); say('The live camera isn’t available here. Use a photo or type the number.'); } }
   }
 }; }, 0); }
 const hints = () => new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E, ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8]], [ZXing.DecodeHintType.TRY_HARDER, true]]);
-async function code(raw) {
+async function code(raw, fresh) {
   const c = String(raw).replace(/\D/g, ''); if (c.length < 8) { found = false; const e = $('#sc-s'); if (e) e.textContent = 'A barcode has 8 to 14 digits.'; return; }
-  found = true; unscan(); const w = wide(c), hit = mine().find(f => f.code && bare(f.code) === bare(w)); if (hit) return open('food', { f: hit });
+  if (!checks(c)) { found = false; const e = $('#sc-s'); if (e) e.textContent = `${c} isn’t a valid barcode, so a digit is off. Check it against the package.`; return; }
+  found = true; unscan(); const w = wide(c), hit = mine().find(f => f.code && bare(f.code) === bare(w)); if (hit && !fresh) return open('food', { f: hit, scan: w });
   const e = $('#sc-s'), live = () => cur && cur.name === 'scan'; if (e) e.textContent = `Looking up ${c}…`;
   if (!HOSTED) { if (!sample) return open('edit', { f: { code: w }, log: true }); A.q = c; A.mode = 'Describe'; open('add'); return ask('lookup', 'product with UPC barcode ' + w); }
   let f = null, err = null; try { f = await off(w); if (!f && w !== c) f = await off(c); } catch (x) { err = x; }
   if (!f) try { f = await usdaCode(w); if (!f) err = err && null; } catch (x) { err = err || x; }
-  if (!live()) return; if (f) { f.code = w; return open('food', { f }); }
+  if (!live()) return; if (f) { f.code = w; return open('food', { f, scan: w }); }
   if (err) { found = false; if ($('#sc-s')) $('#sc-s').textContent = slowmsg(err); return; }
   Object.assign(A, { mode: 'Search', q: '', web: null, items: [], note: '', code: w }); open('add'); const q = $('#q'); if (q) q.focus();
 }
@@ -423,7 +428,7 @@ async function ask(kind, text, img) {
   A.busy = false; ctl = null; if (cur && cur.name === 'add') { if (A.items.length) open('add'); else body(); }
 }
 SH.food = { // amount picker, for adding a food or changing an entry
-  html: a => { const u = a.u || 'serving'; return `${top(a.f.n, a.id || a.f.src === 'recipes' || A.pick ? '' : `<button class="ic" data-act="fav" aria-label="Favorite" aria-pressed="${!!a.f.fav}">${ic('heart', a.f.fav ? 'style="fill:var(--p);stroke:var(--p)"' : '')}</button>`)}<div class="sb">${a.f.b ? `<p class="dim">${esc(a.f.b)}</p>` : ''}<div id="fx"></div><div class="g2"><label>Amount<input id="f-a" inputmode="decimal" value="${a.a || 1}"></label><label>Unit<select id="f-u"><option value="serving">${esc(a.f.s || '1 serving')}</option>${a.f.g ? `<option value="g" ${u === 'g' ? 'selected' : ''}>grams</option><option value="oz" ${u === 'oz' ? 'selected' : ''}>ounces</option>` : ''}</select></label></div>${A.pick ? '' : `<label>Meal${msel(a.m || A.m)}</label>`}</div><div class="sf">${a.id ? '<button class="btn alt" data-act="delentry">Delete</button><button class="btn" data-act="saveentry">Save</button>' : `<button class="btn alt" data-act="back">Back</button><button class="btn" data-act="addfood">Add</button>`}</div>`; },
+  html: a => { const u = a.u || 'serving'; return `${top(a.f.n, a.id || a.f.src === 'recipes' || A.pick ? '' : `<button class="ic" data-act="fav" aria-label="Favorite" aria-pressed="${!!a.f.fav}">${ic('heart', a.f.fav ? 'style="fill:var(--p);stroke:var(--p)"' : '')}</button>`)}<div class="sb">${a.f.b ? `<p class="dim">${esc(a.f.b)}</p>` : ''}${a.scan ? `<div class="card"><b>Barcode ${esc(a.scan)}</b><p class="note">Does this match the number on the package?</p><div class="row" style="gap:18px"><button class="link" data-act="scan">Scan again</button><button class="link" data-act="wrong">Wrong food</button></div></div>` : ''}<div id="fx"></div><div class="g2"><label>Amount<input id="f-a" inputmode="decimal" value="${a.a || 1}"></label><label>Unit<select id="f-u"><option value="serving">${esc(a.f.s || '1 serving')}</option>${a.f.g ? `<option value="g" ${u === 'g' ? 'selected' : ''}>grams</option><option value="oz" ${u === 'oz' ? 'selected' : ''}>ounces</option>` : ''}</select></label></div>${A.pick ? '' : `<label>Meal${msel(a.m || A.m)}</label>`}</div><div class="sf">${a.id ? '<button class="btn alt" data-act="delentry">Delete</button><button class="btn" data-act="saveentry">Save</button>' : `<button class="btn alt" data-act="back">Back</button><button class="btn" data-act="addfood">Add</button>`}</div>`; },
   init: a => {
     const show = () => { $('#fx').innerHTML = facts(scaled(base(a.f), factor(base(a.f), num($('#f-a').value), $('#f-u').value))); }; let was = $('#f-u').value; show(); $('#f-a').oninput = show;
     $('#f-u').onchange = () => { const g = factor(base(a.f), num($('#f-a').value), was), u = $('#f-u').value; $('#f-a').value = +(u === 'g' ? g * a.f.g : u === 'oz' ? g * a.f.g / 28.35 : g).toFixed(u === 'g' ? 0 : 2); was = u; show(); }; }
@@ -536,6 +541,7 @@ async function give(filename, data) { try { await saver.save({ filename, data })
 // Attach a scanned barcode to the food she picked
 function learn(F) { const c = A.code || F.code; A.code = ''; if (!c) return; if (F.src === 'foods') { if (!S.foods[F.id].code) save('foods', F.id, { code: c }, 'merge'); } else if (F.src !== 'recipes') save('foods', uid(), { n: F.n, b: F.b || '', ...base(F), code: c, fav: false }); }
 const ACT = {
+  wrong: () => { const { f, scan } = cur.a; if (f.src === 'foods') save('foods', f.id, { code: '' }, 'merge'); Object.assign(A, { mode: 'Search', q: '', web: null, items: [], note: '', code: scan }); open('add'); },
   wnew: () => open('wform'), wopen: b => open('wform', { id: b.dataset.id }), wimp: () => open('wimp'), gsync: () => gsync(), wdel: () => { const id = cur.a.id, w = S.workouts[id]; close(); save('workouts', id, null, 'delete'); toast(`${w.n} deleted`, () => save('workouts', id, w)); },
   scan: () => { A.code = ''; open('scan'); }, web: () => web(A.q.trim()), rec: () => open('rec'), supp: b => open('supp', { id: b.dataset.id }), take: b => { const id = b.dataset.id; putDay(st.date, { s: { [id]: !((S.days[st.date] || {}).s || {})[id] } }); },
   delsupp: () => { const id = cur.a.id, f = S.supps[id]; close(); save('supps', id, { ...f, off: true }); toast(`${f.n} removed`, () => save('supps', id, f)); },
