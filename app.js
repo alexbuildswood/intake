@@ -35,13 +35,14 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 19; // keep in step with sw.js
+const VER = 20; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
+let checkApp = null;
 function updates() {
   const sw = navigator.serviceWorker, had = !!sw.controller; let reg = null, ready = false;
   const swap = () => { if (ready && (document.hidden || !($('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName)))) { ready = false; syncSess(); location.reload(); } };
   sw.addEventListener('controllerchange', () => { if (had) { ready = true; swap(); } });
-  sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; r.update().catch(() => {}); }).catch(() => {});
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; checkApp = () => r.update().catch(() => {}); checkApp(); }).catch(() => {});
   document.addEventListener('visibilitychange', () => { swap(); if (!document.hidden && reg) reg.update().catch(() => {}); });
 }
 async function boot() {
@@ -400,7 +401,7 @@ function draw(force) {
   if (r === 'trends') charts();
   if (fid) { const e = document.getElementById(fid); if (e) { e.focus({ preventScroll: true }); if (pos != null && e.setSelectionRange) try { e.setSelectionRange(pos, pos); } catch (_) { } } }
 }
-let tt; function toast(m, undo) { const t = $('#toast'); t.innerHTML = `<span>${esc(m)}</span>${undo ? '<button type="button">Undo</button>' : '<span style="width:8px"></span>'}`; t.hidden = false; if (undo) t.querySelector('button').onclick = () => { t.hidden = true; undo(); }; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 5200); (sheet.open ? sheet : document.body).append(t); }
+let tt; function toast(m, undo, label = 'Undo') { const t = $('#toast'); t.innerHTML = `<span>${esc(m)}</span>${undo ? `<button type="button">${label}</button>` : '<span style="width:8px"></span>'}`; t.hidden = false; if (undo) t.querySelector('button').onclick = () => { t.hidden = true; undo(); }; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 5200); (sheet.open ? sheet : document.body).append(t); }
 
 /* ---------- Sheets ---------- */
 let cur = null; const SH = {};
@@ -550,20 +551,21 @@ function block1(j) {
   return out;
 }
 /* ---------- Google Health (web version) ---------- */
-const gid = () => { try { return localStorage.getItem('intake-google') || ''; } catch (_) { return ''; } }; let gtok = null;
+const gid = () => { try { return localStorage.getItem('intake-google') || ''; } catch (_) { return ''; } }; let gtok = null; try { gtok = JSON.parse(localStorage.getItem('intake-gt') || 'null'); } catch (_) { }
+const keepTok = t => { gtok = t; try { t ? localStorage.setItem('intake-gt', JSON.stringify(t)) : localStorage.removeItem('intake-gt'); } catch (_) { } }; // Google's pass, good for about an hour
 const gisLoad = () => window.google && google.accounts ? Promise.resolve() : new Promise((r, j) => { const e = document.createElement('script'); e.src = 'https://accounts.google.com/gsi/client'; e.onload = r; e.onerror = j; document.head.append(e); });
 if (HOSTED && gid()) gisLoad().catch(() => {});
 async function gsync() {
   try {
     await gisLoad();
-    if (!gtok || gtok.x < Date.now()) gtok = await new Promise((r, j) => google.accounts.oauth2.initTokenClient({ client_id: gid(), scope: 'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly', prompt: '', callback: t => t.access_token ? r({ v: t.access_token, x: Date.now() + (t.expires_in - 60) * 1000 }) : j(t), error_callback: j }).requestAccessToken());
+    if (!gtok || gtok.x < Date.now() || gtok.c !== gid()) keepTok(await new Promise((r, j) => { setTimeout(() => j({ type: 'popup_closed' }), 90000); google.accounts.oauth2.initTokenClient({ client_id: gid(), scope: 'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly', prompt: '', callback: t => t.access_token ? r({ c: gid(), v: t.access_token, x: Date.now() + (t.expires_in - 60) * 1000 }) : j(t), error_callback: j }).requestAccessToken(); }));
     toast('Syncing Google Health…'); const from = E.add(today(), -90), list = async (type, f, max) => { const o = []; let p = ''; for (let i = 0; i < max; i++) { const q = new URLSearchParams({ filter: `${f} >= "${from}"` }); if (p) q.set('pageToken', p); const r = await fetch(`https://health.googleapis.com/v4/users/me/dataTypes/${type}/dataPoints?${q}`, { headers: { Authorization: 'Bearer ' + gtok.v, Accept: 'application/json' } }); if (!r.ok) throw { status: r.status }; const j = await r.json(); o.push(...(j.dataPoints || [])); p = j.nextPageToken; if (!p) break; } return o; };
     const [ws, xs] = await Promise.all([list('weight', 'weight.sample_time.civil_time', 3), list('exercise', 'exercise.interval.civil_start_time', 12)]); let a = 0, b = 0; const seen = {};
     ws.forEach(p => { const w = p.weight || {}, t = Date.parse((w.sampleTime || {}).physicalTime), lb = r1((+w.weightGrams || 0) / 453.59237); if (!t || lb < 60 || lb > 900) return; const d = E.iso(new Date(t)); if (!seen[d] || seen[d].t < t) seen[d] = { t, lb }; });
     for (const d in seen) { const o = S.weights[d]; if (!o || o.lb !== seen[d].lb) { save('weights', d, { ...(o || {}), d, lb: seen[d].lb, src: 'google' }); a++; } }
     xs.forEach(p => { const x = p.exercise || {}, i = x.interval || {}, t = Date.parse(i.startTime), e = Date.parse(i.endTime); if (!t) return; const id = 'gh-' + String(p.name || t).split('/').pop().replace(/[^\w-]/g, ''), min = Math.round((parseFloat(x.activeDuration) || (e - t) / 1000 || 0) / 60), n = x.displayName || String(x.exerciseType || 'Workout').toLowerCase().replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), o = S.workouts[id]; const kcal = Math.round(+(x.metricsSummary || {}).caloriesKcal || 0), dist = +((+(x.metricsSummary || {}).distanceMillimeters || 0) / 1609344).toFixed(2); if (o && (o.ed || (o.min === min && o.n === n && (o.kcal || 0) === kcal && (o.mi || 0) === dist))) return; save('workouts', id, { d: E.iso(new Date(t)), t, n, min, kcal, mi: dist, ex: [], src: 'Google Health' }); b++; });
     save('app', 'settings', { gs: Date.now() }, 'merge'); toast(`Google Health synced: ${a} weigh-in${a === 1 ? '' : 's'}, ${b} workout${b === 1 ? '' : 's'}`);
-  } catch (e) { if (e && e.status === 401) gtok = null; toast(e && e.status === 403 ? 'Google refused access. Check that the Google Health API is on and you allowed both permissions.' : e && (e.type === 'popup_closed' || e.error === 'access_denied') ? 'Google Health wasn’t connected.' : 'Couldn’t reach Google Health. Try again, or check the client ID in Settings.'); }
+  } catch (e) { if (e && e.status === 401) keepTok(null); if (e && e.type === 'popup_failed_to_open') return toast('Google needs a tap to continue', () => gsync(), 'Sync'); toast(e && e.status === 403 ? 'Google refused access. Check that the Google Health API is on and you allowed both permissions.' : e && (e.type === 'popup_closed' || e.error === 'access_denied') ? 'Google Health wasn’t connected.' : 'Couldn’t reach Google Health. Try again, or check the client ID in Settings.'); }
 }
 SH.supp = { html: a => { const f = S.supps[a.id] || {}; return `<form id="supf">${top(a.id ? 'Edit supplement' : 'New supplement')}<div class="sb"><label>Name<input id="u-n" required maxlength="60" value="${esc(f.n || '')}"></label><label>Dose and time (optional)<input id="u-d" maxlength="60" placeholder="5 g, morning" value="${esc(f.dose || '')}"></label></div><div class="sf">${a.id ? '<button type="button" class="btn alt" data-act="delsupp">Remove</button>' : ''}<button class="btn">Save</button></div></form>`; } };
 const recRead = () => { const s = cfg(), h = $('#c-ht').value.split(/\D+/).filter(Boolean).map(Number), m = $('#c-m').value; return { sex: $('#c-x').value, age: num($('#c-a').value), cm: ((h[0] || 0) * 12 + (h[1] || 0)) * 2.54, ft: $('#c-ht').value, act: +$('#c-l').value, lb: D.lb, tracked: $('#c-b').value === 't' ? D.burn : 0, goal: { mode: m, target: s.goal.target || D.lb, rate: Math.min(+$('#c-r').value, m === 'gain' ? .5 : 1) } }; };
@@ -606,11 +608,33 @@ V.prefs = () => {
 <section class="sec"><div class="row sp"><h2>Connections</h2><button class="btn" id="rf" data-act="refresh" ${busyR ? 'disabled' : ''}>${busyR ? 'Refreshing…' : 'Refresh'}</button></div>
 ${HOSTED ? `${conn('Google Health', !!s.gs && !!gid(), gid() ? `Weight and workouts. Last synced: ${ago2(s.gs)}` : 'Weight and workouts. Not set up yet', gid() ? `<button class="btn alt" data-act="gsync">${s.gs ? 'Sync' : 'Connect'}</button>` : '')}<details><summary>Set up Google Health</summary><ol class="note" style="padding-left:20px;margin:0 0 10px;display:grid;gap:8px"><li>At console.cloud.google.com, make a project and turn on the Google Health API.</li><li>Under Audience, choose External, leave it in Testing, and add your own Google account as a test user.</li><li>Under Data Access, add the read-only scopes for activity and fitness, and health metrics and measurements.</li><li>Under Clients, create a Web application client. Add this as an authorized JavaScript origin: <b style="user-select:all">${esc(location.origin)}</b></li><li>Paste the client ID below, then tap Connect.</li></ol><label>Google client ID<input id="o-g" autocomplete="off" value="${esc(gid())}"></label></details>${conn('Apple Health', !!s.hs, `Weight. Last synced: ${ago2(s.hs)}`, s.hs ? '<a class="btn alt" href="shortcuts://run-shortcut?name=Intake">Sync</a>' : '')}<details><summary>Set up Apple Health</summary><ol class="note" style="padding-left:20px;margin:0;display:grid;gap:8px"><li>In Shortcuts, make a new shortcut named Intake.</li><li>Add Find Health Samples. Type is Weight, sort by Start Date, latest first, limit 1.</li><li>Add Format Date. Set the date to the sample’s Start Date and the format to Custom: yyyy-MM-dd.</li><li>Add Text with the address below. Replace WEIGHT with the sample’s Value and DATE with the formatted date.</li><li>Add Open URLs using that text.</li><li>Tap Share, then Add to Home Screen. Always open Intake from that icon.</li></ol><p class="card" style="overflow-wrap:anywhere;user-select:all;margin-top:10px">${esc(location.origin + location.pathname)}#w=WEIGHT&amp;d=DATE</p><p class="note">${s.hs ? 'Last synced ' + new Date(s.hs).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not synced yet'}</p></details>${conn('Food databases', true, 'USDA and Open Food Facts')}<label>USDA key (free from fdc.nal.usda.gov)<input id="o-k" autocomplete="off" placeholder="${ukey() === 'DEMO_KEY' ? 'Using the shared demo key' : 'Your key is saved'}"></label>`
     : `${conn('Google Health', false, 'Connects in the web version')}${conn('Apple Health', false, 'Connects in the web version')}${conn('Your saved log', mode === 'on', mode === 'on' ? 'Private to your Claude account' : 'Not available in this view')}<p class="note">Claude doesn’t let this preview reach health apps. Refresh reloads your saved log here.</p>`}
-<ul class="list">${setRow('wimp', 'Import from Block 1', 'Paste the data from your workout tracker')}</ul></section>
+${HOSTED ? '<p class="note">Pull down from the top of any screen to sync. Intake also syncs on your next tap once it’s been 2 hours. Google may show a window for a moment.</p>' : ''}<ul class="list">${setRow('wimp', 'Import from Block 1', 'Paste the data from your workout tracker')}</ul></section>
 <section class="sec"><h2>App</h2><div class="g2"><label>Weight unit<select id="o-u"><option value="lb">Pounds</option><option value="kg" ${s.unit === 'kg' ? 'selected' : ''}>Kilograms</option></select></label>${fld('o-b', 'Daily burn (kcal)', Math.round(D.burn))}</div><p class="note">Change your burn only if you know it’s off. It keeps adjusting from your log.</p></section>
 <section class="sec"><h2>Your data</h2>${saver ? '<div class="g2"><button class="btn alt" data-act="backup">Back up</button><button class="btn alt" data-act="csv">Export CSV</button></div>' : ''}<label>Restore a backup<input id="o-f" type="file" accept="application/json,.json"></label>${HOSTED ? `<p class="note">Version ${VER}</p>` : ''}</section></div>`;
 };
 let busyR = false;
+// Pull down from the top of any screen to sync
+(() => {
+  const p = $('#pull'); let y0 = null, x0 = 0, on = false, d = 0;
+  const show = (px, t, spin) => { p.style.transform = `translate(-50%, ${px - 60}px)`; p.className = spin ? 'spin' : ''; p.querySelector('b').textContent = t; };
+  const hide = () => { p.style.transition = 'transform .2s'; show(0, ''); };
+  document.addEventListener('touchstart', e => { on = false; d = 0; y0 = e.touches.length === 1 && scrollY <= 0 && !busyR && !$('dialog[open]') && cfg() ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (y0 == null) return; const t = e.touches[0], dy = t.clientY - y0;
+    if (!on) { if (e.touches.length > 1 || dy <= 0 || Math.abs(t.clientX - x0) > dy || !e.cancelable) { y0 = null; return; } on = true; p.style.transition = 'none'; }
+    if (e.cancelable) e.preventDefault(); d = Math.min(96, Math.max(0, dy) * .5); show(d, d >= 60 ? 'Release to sync' : 'Pull to sync');
+  }, { passive: false });
+  const end = async e => { if (y0 == null || !on) return; y0 = null; on = false; if (e.type === 'touchcancel' || d < 60) return hide(); p.style.transition = 'transform .2s'; show(72, 'Syncing…', true); if (checkApp) checkApp(); const t = Date.now(); await refresh(); setTimeout(hide, Math.max(0, 600 - (Date.now() - t))); };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+})();
+// Two hours after the last sync, sync again by itself. Google's pass has run out by then and renewing it needs a tap,
+// so it rides on the next one that isn't typing, opening a sheet or logging a set.
+const AUTO = 2 * 36e5; let tried = 0; try { tried = +localStorage.getItem('intake-tried') || 0; } catch (_) { }
+const due = () => HOSTED && gid() && cfg() && cfg().gs && !busyR && Date.now() - Math.max(cfg().gs, tried) > AUTO;
+const autoSync = () => { tried = Date.now(); try { localStorage.setItem('intake-tried', tried); } catch (_) { } refresh(); };
+const autoLook = () => { if (!document.hidden && due() && gtok && gtok.x > Date.now()) autoSync(); };
+setInterval(autoLook, 60000); document.addEventListener('visibilitychange', autoLook);
+addEventListener('click', e => { if (due() && !$('dialog[open]') && !e.target.closest('input,select,textarea,label,#sess,#toast,[data-act=gsync],[data-act=refresh]')) autoSync(); });
 async function refresh() {
   if (busyR) return; busyR = true; draw(true); let ok = true;
   try {

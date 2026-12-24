@@ -1,5 +1,5 @@
 // Keeps the app opening without a connection. Always asks for the newest files when online.
-const C = 'intake-19', FILES = ['./', 'app.js', 'engine.js', 'foods.js', 'program.js', 'zxing.min.js'];
+const C = 'intake-20', FILES = ['./', 'app.js', 'engine.js', 'foods.js', 'program.js', 'zxing.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(k => /^intake-\d+$/.test(k) && k !== C);
