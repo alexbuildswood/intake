@@ -35,7 +35,7 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 18; // keep in step with sw.js
+const VER = 19; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
 function updates() {
   const sw = navigator.serviceWorker, had = !!sw.controller; let reg = null, ready = false;
@@ -212,8 +212,9 @@ const wline = w => [w.min ? n0(w.min) + ' min' : '', w.kcal ? n0(w.kcal) + ' kca
 const mon = d => E.add(d, -((E.dow(d) + 6) % 7));
 const workRow = w => `<li><button class="food" data-act="wopen" data-id="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${day(w.d, { weekday: 'short', month: 'short', day: 'numeric' })}${w.src ? ', ' + esc(w.src) : ''}<br>${wline(w)}</small></span>${ic('right')}</button></li>`;
 const wfull = w => `<li><button class="wfull" data-act="wopen" data-id="${esc(w.id)}"><span class="row sp"><span><b>${esc(w.n)}</b><small>${day(w.d, { weekday: 'long', month: 'short', day: 'numeric' })}${w.src ? ', ' + esc(w.src) : ''}</small></span>${ic('right')}</span><span class="g3">${[[w.min ? n0(w.min) : '–', 'minutes'], [w.kcal ? n0(w.kcal) : '–', 'calories'], [w.mi ? mi(w.mi) : '–', 'miles']].map(([v, l]) => `<span><span class="num">${v}</span><small>${l}</small></span>`).join('')}</span></button></li>`;
+const monthAgo = () => { const t = E.at(today()), y = t.getFullYear(), m = t.getMonth(); return E.iso(new Date(y, m - 1, Math.min(t.getDate(), new Date(y, m, 0).getDate()), 12)); };
 function tracked(L) { // grouped by week, newest first
-  const now = mon(today()), by = {}; L.slice(0, 100).forEach(w => (by[mon(w.d)] = by[mon(w.d)] || []).push(w));
+  const now = mon(today()), by = {}; L.forEach(w => (by[mon(w.d)] = by[mon(w.d)] || []).push(w));
   return Object.keys(by).sort().reverse().map(a => `<h3 class="wkh">${a === now ? 'This week' : a === E.add(now, -7) ? 'Last week' : 'Week of ' + short(a)}</h3><ul class="list">${by[a].map(wfull).join('')}</ul>`).join('');
 }
 const syncBtn = () => HOSTED && gid() ? `<button class="btn alt" data-act="gsync">Sync Google Health</button>` : '';
@@ -269,13 +270,13 @@ function rest(sec) { try { AC = AC || new (window.AudioContext || window.webkitA
 function stopRest() { if (RT) clearInterval(RT.t); RT = null; $('#rest').hidden = true; }
 function tickRest() { const e = $('#rest'), l = Math.ceil((RT.end - Date.now()) / 1000); e.hidden = false; $('#rest b').textContent = l > 0 ? `Rest ${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` : 'Go'; if (l <= 0 && !RT.rang) { RT.rang = true; try { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + .35); } catch (_) { } } if (l < -4) stopRest(); }
 V.work = () => {
-  const L = wks(), m = mon(today()), wk = L.filter(w => w.d >= m), wkK = Array.from({ length: 7 }, (_, i) => daySum(L.filter(w => w.d === E.add(m, i)), 'kcal')).reduce((a, b) => a + b, 0), nx = sess(autoSess()), W8 = Array.from({ length: 8 }, (_, i) => { const a = E.add(m, -7 * (7 - i)); return [a, minsIn(a, E.add(a, 6))]; }), wt = wgoal().n * wgoal().m, mx = Math.max(wt, ...W8.map(x => x[1])) * 1.08;
+  const L = wks(), m = mon(today()), wk = L.filter(w => w.d >= m), wkK = Array.from({ length: 7 }, (_, i) => daySum(L.filter(w => w.d === E.add(m, i)), 'kcal')).reduce((a, b) => a + b, 0), nx = sess(autoSess()), W8 = Array.from({ length: 5 }, (_, i) => { const a = E.add(m, -7 * (4 - i)); return [a, minsIn(a, E.add(a, 6))]; }), wt = wgoal().n * wgoal().m, mx = Math.max(wt, ...W8.map(x => x[1])) * 1.08;
   return `<div class="wrap" style="padding-top:20px"><div class="row sp"><h1>Workouts</h1><button class="btn alt" data-act="wnew">${ic('plus')}Log other</button></div>
 <div class="row sp" style="margin-top:18px"><h2>Your goals</h2><button class="link" data-act="settings">Change</button></div>${circles(today())}
 <p class="note" style="text-align:center;margin:0 0 26px">${n0(inWeek(today()).m)} of ${n0(wgoal().n * wgoal().m)} minutes this week</p>
-<details class="exp big" id="wl" ${st.wl ? 'open' : ''}><summary><span><b>Tracked workouts</b><small>${wk.length ? `This week: ${wk.length} logged, ${n0(inWeek(today()).m)} min${wkK ? `, ${n0(wkK)} kcal` : ''}` : L.length ? 'None yet this week' : 'None yet'}</small></span>${ic('right')}</summary><div class="planb">${L.length ? tracked(L) : `<div class="card"><b>No workouts yet</b><p class="note">${HOSTED ? gid() ? 'Tap Sync Google Health to pull in your tracked workouts and minutes.' : 'Connect Google Health in Settings and your tracked workouts and minutes come in by themselves.' : 'Your tracked workouts and minutes sync from Google Health in the web version. You can also log one here.'}</p></div>`}
+<details class="exp big" id="wl" ${st.wl ? 'open' : ''}><summary><span><b>Tracked workouts</b><small>${wk.length ? `This week: ${wk.length} logged, ${n0(inWeek(today()).m)} min${wkK ? `, ${n0(wkK)} kcal` : ''}` : L.length ? 'None yet this week' : 'None yet'}</small></span>${ic('right')}</summary><div class="planb">${L.length ? tracked(L.filter(w => w.d >= monthAgo())) || '<p class="note">No workouts in the last month.</p>' : `<div class="card"><b>No workouts yet</b><p class="note">${HOSTED ? gid() ? 'Tap Sync Google Health to pull in your tracked workouts and minutes.' : 'Connect Google Health in Settings and your tracked workouts and minutes come in by themselves.' : 'Your tracked workouts and minutes sync from Google Health in the web version. You can also log one here.'}</p></div>`}
 <div class="row" style="flex-wrap:wrap;margin-top:16px">${syncBtn()}</div>
-<h2 style="margin-top:28px">Minutes by week</h2><div class="wk" style="grid-template-columns:repeat(8,minmax(0,1fr))">${W8.map(([a, v]) => `<div style="text-align:center;font-size:13px;color:var(--dim)"><span class="wb"><i style="height:${v / mx * 100}%;background:var(--y)"></i><u style="bottom:${wt / mx * 100}%"></u></span><b>${v ? n0(v) : '–'}</b>${short(a)}</div>`).join('')}</div></div></details>
+<h2 style="margin-top:28px">Minutes by week</h2><div class="wk" style="grid-template-columns:repeat(5,minmax(0,1fr))">${W8.map(([a, v]) => `<div style="text-align:center;font-size:13px;color:var(--dim)"><span class="wb"><i style="height:${v / mx * 100}%;background:var(--y)"></i><u style="bottom:${wt / mx * 100}%"></u></span><b>${v ? n0(v) : '–'}</b>${short(a)}</div>`).join('')}</div></div></details>
 <details class="exp big" id="wt-d" ${(st.wo == null ? !slog(nx.id).done : st.wo) ? 'open' : ''}><summary><span><b>${nx.date === today() ? 'Today’s workout' : 'Next workout'}</b><small>${nx.day.n}, ${nx.date === today() ? `week ${nx.w}` : day(nx.date, { weekday: 'short', month: 'short', day: 'numeric' })}${slog(nx.id).done ? ', finished' : ''}</small></span>${ic('right')}</summary><div class="planb">${session()}</div></details></div>`;
 };
 V.trends = () => {
