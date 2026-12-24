@@ -35,12 +35,21 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
+const VER = 15; // keep in step with sw.js
+// Look for a new version on every open and return, then reload into it when nothing is being typed
+function updates() {
+  const sw = navigator.serviceWorker, had = !!sw.controller; let reg = null, ready = false;
+  const swap = () => { if (ready && (document.hidden || !($('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName)))) { ready = false; syncSess(); location.reload(); } };
+  sw.addEventListener('controllerchange', () => { if (had) { ready = true; swap(); } });
+  sw.register('sw.js', { updateViaCache: 'none' }).then(r => { reg = r; r.update().catch(() => {}); }).catch(() => {});
+  document.addEventListener('visibilitychange', () => { swap(); if (!document.hidden && reg) reg.update().catch(() => {}); });
+}
 async function boot() {
   const C = window.claude, use = n => C && C.use ? C.use(n).catch(() => null) : Promise.resolve(null);
   if (HOSTED) {
     try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); COLS.forEach(c => { S[c] = o[c] || {}; got[c] = true; }); } catch (_) { COLS.forEach(c => { got[c] = true; }); }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator && location.protocol === 'https:') updates();
     saver = { save: async o => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([o.data])); a.download = o.filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); } };
     mode = cfg() ? 'on' : 'new'; draw(); return health();
   }
@@ -324,7 +333,7 @@ V.pantry = () => {
 <div class="wrap"><div class="seg" style="margin-top:16px">${['Foods', 'Recipes', 'Favorites'].map(t => `<button id="t${t}" data-act="tab" data-t="${t}" aria-pressed="${st.tab === t}">${t}</button>`).join('')}</div><div id="plist" style="margin-top:8px">${plist()}</div></div>`;
 };
 const plist = () => L.length ? `<ul class="list">${L.map((f, i) => foodRow(f, i, 'manage')).join('')}</ul>` : `<div class="card" style="margin-top:12px"><b>${st.q ? 'No match in your saved foods' : st.tab === 'Foods' ? 'No saved foods yet' : st.tab === 'Recipes' ? 'No recipes yet' : 'No favorites yet'}</b><p class="note">${st.tab === 'Recipes' ? 'Build one from foods and log it by the serving.' : st.tab === 'Favorites' ? 'Tap the heart on any food to keep it here.' : 'Save packaged foods you eat often, or snap their label from Add food.'}</p></div>`;
-V.setup = () => `<div class="field"><div class="wrap" style="padding-block:28px"><h1>Set up Intake</h1><p style="margin-top:6px;max-width:46ch">A starting point. Ask for a full recommendation any time in Plan.</p></div></div><form id="setup" class="wrap" style="display:grid;gap:16px;padding-top:20px;max-width:560px"><div class="g2"><label>Current weight (lb)<input id="s-w" inputmode="decimal" required></label><label>Goal weight (lb)<input id="s-t" inputmode="decimal" required></label></div><label>How active are you?<select id="s-a"><option value="12">Mostly sitting</option><option value="13.500" selected>Some walking, a few workouts a week</option><option value="15">On your feet or training most days</option></select></label><label>Daily burn in kcal, if you already know it<input id="s-b" inputmode="numeric" placeholder="Leave blank to estimate it"></label><button class="btn wide">Start tracking</button>${HOSTED ? '<label>Or restore a backup<input id="o-f" type="file" accept="application/json,.json"></label>' : ''}</form>`;
+V.setup = () => `<div class="field"><div class="wrap" style="padding-block:28px"><h1>Set up Intake</h1><p style="margin-top:6px;max-width:46ch">A starting point. Ask for a full recommendation any time in Settings.</p></div></div><form id="setup" class="wrap" style="display:grid;gap:16px;padding-top:20px;max-width:560px"><div class="g2"><label>Current weight (lb)<input id="s-w" inputmode="decimal" required></label><label>Goal weight (lb)<input id="s-t" inputmode="decimal" required></label></div><label>How active are you?<select id="s-a"><option value="12">Mostly sitting</option><option value="13.500" selected>Some walking, a few workouts a week</option><option value="15">On your feet or training most days</option></select></label><label>Daily burn in kcal, if you already know it<input id="s-b" inputmode="numeric" placeholder="Leave blank to estimate it"></label><button class="btn wide">Start tracking</button>${HOSTED ? '<label>Or restore a backup<input id="o-f" type="file" accept="application/json,.json"></label>' : ''}</form>`;
 
 /* ---------- Charts ---------- */
 function plot(id, o) {
@@ -587,7 +596,7 @@ ${HOSTED ? `${conn('Google Health', !!s.gs && !!gid(), gid() ? `Weight and worko
     : `${conn('Google Health', false, 'Connects in the web version')}${conn('Apple Health', false, 'Connects in the web version')}${conn('Your saved log', mode === 'on', mode === 'on' ? 'Private to your Claude account' : 'Not available in this view')}<p class="note">Claude doesn’t let this preview reach health apps. Refresh reloads your saved log here.</p>`}
 <ul class="list">${setRow('wimp', 'Import from Block 1', 'Paste the data from your workout tracker')}</ul></section>
 <section class="sec"><h2>App</h2><div class="g2"><label>Weight unit<select id="o-u"><option value="lb">Pounds</option><option value="kg" ${s.unit === 'kg' ? 'selected' : ''}>Kilograms</option></select></label>${fld('o-b', 'Daily burn (kcal)', Math.round(D.burn))}</div><p class="note">Change your burn only if you know it’s off. It keeps adjusting from your log.</p></section>
-<section class="sec"><h2>Your data</h2>${saver ? '<div class="g2"><button class="btn alt" data-act="backup">Back up</button><button class="btn alt" data-act="csv">Export CSV</button></div>' : ''}<label>Restore a backup<input id="o-f" type="file" accept="application/json,.json"></label></section></div>`;
+<section class="sec"><h2>Your data</h2>${saver ? '<div class="g2"><button class="btn alt" data-act="backup">Back up</button><button class="btn alt" data-act="csv">Export CSV</button></div>' : ''}<label>Restore a backup<input id="o-f" type="file" accept="application/json,.json"></label>${HOSTED ? `<p class="note">Version ${VER}</p>` : ''}</section></div>`;
 };
 let busyR = false;
 async function refresh() {
