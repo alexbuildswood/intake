@@ -35,7 +35,7 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 16; // keep in step with sw.js
+const VER = 17; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
 function updates() {
   const sw = navigator.serviceWorker, had = !!sw.controller; let reg = null, ready = false;
@@ -139,20 +139,22 @@ function weightGoal() {
   }
   return `<div class="goal"><div class="row sp"><span><span class="num hero">${left < .05 ? 'Goal reached' : W(left) + ' ' + wu() + ' to go'}</span><small>${done < -.05 ? `${W(-done)} ${wu()} from your start, going the other way` : `${W(done)} of ${W(all)} ${wu()} done`}</small></span><span class="num hero">${Math.floor(pc)}%</span></div>${svg}<small>${svg ? 'The dotted path assumes you keep your chosen pace.' : ''}</small></div>`;
 }
-// Dial: a solid band fills to the value, a needle points at it, a long mark shows the goal
-function dial(v, goal, l, r, label, col, band) {
-  const P = (q, R) => { const z = Math.PI * (1 - q); return (100 + R * Math.cos(z)).toFixed(1) + ' ' + (104 - R * Math.sin(z)).toFixed(1); }, x = Math.max(0, Math.min(1, v)); let g = '';
-  const arc = q => `M${P(0, 82)}A82 82 0 0 1 ${P(q, 82)}`;
-  g = `<path d="${arc(1)}" fill="none" stroke="#2b2b2b" stroke-width="18" stroke-linecap="round"/>${band ? `<path d="M${P(band[0], 82)}A82 82 0 0 1 ${P(band[1], 82)}" fill="none" stroke="var(--y)" stroke-width="18"/>` : ''}${x > .004 ? `<path d="${arc(x)}" fill="none" stroke="${col}" stroke-width="18" stroke-linecap="round"/>` : ''}`;
-  return `<svg class="dial" viewBox="0 0 200 136" role="img" aria-label="${label}">${g}<path d="M${P(goal, 66)}L${P(goal, 100)}" stroke="var(--bg)" stroke-width="10"/><path d="M${P(goal, 66)}L${P(goal, 100)}" stroke="var(--ink)" stroke-width="5"/><g class="nd" style="transform:rotate(${(x * 180 - 90).toFixed(1)}deg)"><path d="M96.500 104L99 44H101L103.500 104Z" fill="var(--ink)"/></g><circle cx="100" cy="104" r="8" fill="var(--ink)"/><circle cx="100" cy="104" r="3" fill="var(--bg)"/><text x="18" y="126" text-anchor="middle">${l}</text>${goal < 1 ? '' : `<text x="182" y="126" text-anchor="middle">${r}</text>`}</svg>`;
+// Gauge: a thick band filled in color segments, with a line at each goal and the number in the middle
+function dial(segs, lines, big, sub, label, col) {
+  const P = (q, R) => { const z = Math.PI * (1 - Math.max(0, Math.min(1, q))); return (100 + R * Math.cos(z)).toFixed(2) + ' ' + (102 - R * Math.sin(z)).toFixed(2); };
+  const arc = (a, b, c) => b - a > .003 ? `<path d="M${P(a, 75)}A75 75 0 0 1 ${P(b, 75)}" fill="none" stroke="${c}" stroke-width="34"/>` : '';
+  return `<svg class="dial" viewBox="0 0 200 108" role="img" aria-label="${label}">${arc(0, 1, '#2b2b2b')}${segs.map(q => arc(...q)).join('')}${lines.map(([q, c]) => `<path d="M${P(q, 51)}L${P(q, 99)}" stroke="var(--bg)" stroke-width="9"/><path d="M${P(q, 51)}L${P(q, 99)}" stroke="${c}" stroke-width="4"/>`).join('')}<text x="100" y="82" text-anchor="middle" class="b" style="fill:${col}">${big}</text><text x="100" y="101" text-anchor="middle">${sub}</text></svg>`;
 }
 function gauges(t, tg, wt, ex) {
-  const s = cfg(), g = s.goal, all = tg.k + ex, L = all - t.k; let w = '';
+  const s = cfg(), g = s.goal, all = tg.k + ex, L = all - t.k, key = (c, l, v) => `<span class="gk"><i style="background:${c}"></i>${l} <b>${n0(v)}</b></span>`; let w = '';
   if (wt && g.mode !== 'keep' && g.target && D.lb) {
-    const sg = g.mode === 'lose' ? 1 : -1, all = sg * (s.startLb - g.target), done = sg * (s.startLb - D.lb), left = sg * (D.lb - g.target), q = all > 0 ? Math.max(0, Math.min(1, done / all)) : 1;
-    w = `<div><h2>Weight goal</h2>${dial(q, 1, W0(s.startLb), W0(g.target), `${Math.floor(q * 100)} percent of the way to ${W0(g.target)} ${wu()}`, 'var(--w)')}<span class="num hero" style="color:var(--w)">${left < .05 ? 'Reached' : W(left) + ' ' + wu()}</span><b>${left < .05 ? 'You hit your goal' : 'to go'}</b><small>${Math.floor(q * 100)}% there, goal ${W0(g.target)}</small></div>`;
+    const sg = g.mode === 'lose' ? 1 : -1, span = sg * (s.startLb - g.target), done = sg * (s.startLb - D.lb), left = sg * (D.lb - g.target), q = span > 0 ? Math.max(0, Math.min(1, done / span)) : 1;
+    w = `<div><h2>Weight goal</h2>${dial([[0, q, 'var(--w)']], [[1, 'var(--ink)']], left < .05 ? 'Done' : W(left), left < .05 ? 'goal reached' : wu() + ' to go', `${Math.floor(q * 100)} percent of the way to ${W0(g.target)} ${wu()}`, 'var(--w)')}<small>${Math.floor(q * 100)}% there</small><span class="gk"><i style="background:var(--ink)"></i>Goal <b>${W0(g.target)}</b></span></div>`;
   }
-  return `<div class="gauges${w ? '' : ' one'}">${w}<div role="button" tabindex="0" data-act="mix" aria-label="Change calorie goal" style="cursor:pointer"><h2>Calorie goal</h2>${dial(t.k / all * .8, .8, '0', '', `${n0(t.k)} of ${n0(all)} calories eaten${ex ? `, including ${n0(ex)} earned from workouts` : ''}`, 'var(--k)', ex ? [tg.k / all * .8, .8] : null)}<span class="num hero" style="color:var(--k)">${n0(Math.abs(L))}</span><b>${L < -.5 ? 'over goal' : 'left'}</b><small>${n0(t.k)} eaten, goal ${n0(tg.k)}</small>${ex ? `<b style="color:var(--y)">+ ${n0(ex)} workout</b>` : ''}<span style="text-decoration:underline;text-underline-offset:3px;font-weight:600;font-size:15px">Change</span></div></div>`;
+  // Orange up to the goal, yellow for eating into workout calories, red past both
+  const mx = Math.max(tg.k * 1.2, all * 1.08), G1 = tg.k / mx, G2 = all / mx, e = Math.min(1, t.k / mx);
+  const segs = [[0, Math.min(e, G1), 'var(--k)']]; if (ex) segs.push([G1, G2, '#5a4e17']); if (ex && e > G1) segs.push([G1, Math.min(e, G2), 'var(--y)']); if (e > G2) segs.push([G2, e, 'var(--hi)']);
+  return `<div class="gauges${w ? '' : ' one'}">${w}<div role="button" tabindex="0" data-act="mix" aria-label="Change calorie goal" style="cursor:pointer"><h2>Calorie goal</h2>${dial(segs, [[G1, 'var(--ink)'], ...(ex ? [[G2, 'var(--y)']] : [])], n0(Math.abs(L)), L < -.5 ? 'over' : 'left', `${n0(t.k)} calories eaten. Goal ${n0(tg.k)}${ex ? `, or ${n0(all)} with ${n0(ex)} burned in workouts` : ''}`, L < -.5 ? 'var(--hi)' : 'var(--k)')}<small>${n0(t.k)} eaten</small>${key('var(--ink)', 'Goal', tg.k)}${ex ? key('var(--y)', '+ Workout', all) : ''}<span style="text-decoration:underline;text-underline-offset:3px;font-weight:600;font-size:15px;display:block;margin-top:4px">Change</span></div></div>`;
 }
 const macroLines = (t, tg, fi) => `<div class="lines">${[['Protein', 'p', tg.p, '--p'], ['Fat', 'f', tg.f, '--f'], ['Carbs', 'c', tg.c, '--c'], ['Fiber', 'fi', fi, '--o']].map(([n, k, g, q]) => `<div><div class="row sp"><span>${n}</span><span><b>${n0(t[k])}</b><small> / ${n0(g)}g</small></span></div><div class="bar"><i style="width:${Math.min(100, g ? t[k] / g * 100 : 0)}%;background:var(${q})"></i></div></div>`).join('')}</div>`;
 const MARGIN = .1;
