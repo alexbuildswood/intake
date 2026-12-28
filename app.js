@@ -35,7 +35,7 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 22; // keep in step with sw.js
+const VER = 23; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
 let checkApp = null;
 function updates() {
@@ -579,8 +579,9 @@ SH.rec = {
 };
 // My why: her own words and photos, kept only on this device. No numbers here, and opening it isn't recorded.
 const PK = 'intake-pause', PTEXT = 'Take a minute. There’s nothing you have to do right now.';
-const PQ = ['What am I feeling right now?', 'Am I bored, or is something bothering me?', 'What do I need or want right now?', 'What would feel good to do for the next few minutes?', 'Who could I talk to?'];
-let pz = { t: '', q: null, n: '', p: '', ph: [] }; try { pz = { ...pz, ...JSON.parse(localStorage.getItem(PK) || '{}') }; } catch (_) { }
+const PQ = ['Am I eating because I’m bored?', 'Am I eating because I want the taste of something specific?', 'If I’m emotional, what feeling is the food trying to drown out?', 'What need or want am I using the food to replace?'];
+const PQ0 = ['What am I feeling right now?', 'Am I bored, or is something bothering me?', 'What do I need or want right now?', 'What would feel good to do for the next few minutes?', 'Who could I talk to?']; // first set, swapped out if it was saved unchanged
+let pz = { t: '', q: null, n: '', p: '', ph: [] }; try { pz = { ...pz, ...JSON.parse(localStorage.getItem(PK) || '{}') }; if (pz.q && pz.q.join() === PQ0.join()) pz.q = null; } catch (_) { }
 const putPause = o => { const v = { ...pz, ...o }; try { localStorage.setItem(PK, JSON.stringify(v)); pz = v; return true; } catch (_) { toast('This phone’s storage is full, so that wasn’t saved.'); return false; } };
 const shrink = async f => { const u = URL.createObjectURL(f); try { const im = new Image(); im.src = u; await im.decode(); const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .72); } finally { URL.revokeObjectURL(u); } };
 SH.pause = { tall: true, html: () => { const tel = pz.p.replace(/[^\d+]/g, ''); return `${top('My why', '<button class="link" data-act="pedit">Edit</button>')}<div class="sb pz"><p class="pzt">${esc(pz.t || PTEXT)}</p>${(pz.q || PQ).length ? `<ul class="pzq">${(pz.q || PQ).map(q => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}${pz.ph.map(x => `<img src="${esc(x)}" alt="Your photo">`).join('')}</div>${tel ? `<div class="sf"><a class="btn alt" href="sms:${tel}">Text ${esc(pz.n || 'them')}</a><a class="btn" href="tel:${tel}">Call ${esc(pz.n || 'them')}</a></div>` : ''}`; } };
