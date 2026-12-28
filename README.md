@@ -1,6 +1,6 @@
 # Intake
 
-A plain calorie, macro, weight and supplement log. Plain HTML and JavaScript, no build step.
+A plain calorie, macro, weight, body fat and supplement log. Plain HTML and JavaScript, no build step.
 
 ## Put it on GitHub Pages
 1. Create a repository, for example `intake`, and upload every file in this folder.
