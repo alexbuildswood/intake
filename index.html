@@ -57,6 +57,7 @@ dialog.tall{height:94dvh}dialog::backdrop{background:#000a}
 .sb{flex:1;overflow-y:auto;padding:6px 18px 22px;display:grid;gap:14px;align-content:start;overscroll-behavior:contain}
 .sf{padding:12px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:flex;gap:10px}.sf .btn{flex:1}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.cups button{min-height:46px;border-radius:12px;background:var(--card);font-weight:600;text-align:center}.cups button[aria-pressed=true]{background:var(--pri);color:var(--prit)}#f-cup{display:grid;gap:12px}#f-cup[hidden]{display:none}#f-cup .card .note{margin-top:12px}
 .g3 .stat,.g4 .stat{text-align:center}.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .stat .num{font-size:24px;display:block}
 #toast{position:fixed;left:50%;translate:-50% 0;bottom:calc(144px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;z-index:9;width:max-content;max-width:calc(100vw - 32px);min-height:48px}
