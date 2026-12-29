@@ -10,7 +10,7 @@ const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h >= 17 && h < 21 ? 'Dinner' : 'Snacks'; };
 
 const P = {
-  ok: 'M5 12l5 5 9-11', scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M12 8v8M16 8v8', work: 'M6.500 7v10M3.500 9.500v5M17.500 7v10M20.500 9.500v5M6.500 12h11', today: 'M4 6h16M4 12h16M4 18h10', trends: 'M3 18l6-7 4 4 8-10M3 21h18', plan: 'M4 7h16M4 12h10M4 17h13M18 10l3 2-3 2', pantry: 'M7 3h10v3H7zM6 6h12v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM9 12h6',
+  ok: 'M5 12l5 5 9-11', scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M12 8v8M16 8v8', work: 'M6.500 7v10M3.500 9.500v5M17.500 7v10M20.500 9.500v5M6.500 12h11', today: 'M4 6h16M4 12h16M4 18h10', food: 'M3 12.500h18a9 8.500 0 0 1-18 0zM10.500 12.500C6 12.500 4 9.500 4.500 6c4-.5 6.500 2 6 6.500zM13 12.500a3.700 3.700 0 1 1 6.900 0M10.300 7.600C9.800 5 11.300 3 14 2.500c.9 2 .6 4-.6 5.800', trends: 'M3 18l6-7 4 4 8-10M3 21h18', plan: 'M4 7h16M4 12h10M4 17h13M18 10l3 2-3 2', pantry: 'M7 3h10v3H7zM6 6h12v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM9 12h6',
   pill: 'M10 20a5 5 0 0 1-6-6 5 5 0 0 1 1-2l7-7a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-2 1M8.500 8.500l7 7',
   plus: 'M12 5v14M5 12h14', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', x: 'M6 6l12 12M18 6L6 18', heart: 'M12 20S4 15 4 9a4 4 0 0 1 8-1.500A4 4 0 0 1 20 9c0 6-8 11-8 11z',
   set: 'M4 7h9M19 7h1M4 17h3M13 17h7M16 7m-2.500 0a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M10 17m-2.500 0a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0', minus: 'M5 12h14', cam: 'M4 8h4l1.500-2.500h5L16 8h4v11H4zM12 13m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0', label: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3', edit: 'M5 19l1-4L16 5l3 3L9 18z', copy: 'M9 9h11v11H9zM15 9V4H4v11h5', bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13' };
@@ -35,7 +35,7 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 27; // keep in step with sw.js
+const VER = 28; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
 let checkApp = null;
 function updates() {
@@ -165,29 +165,54 @@ function weekBars(ds, sel) {
   const v = ds.map(d => [E.totals(S.days[d]).k, target(d).k, earned(d)]), mx = Math.max(...v.map(q => Math.max(q[0], q[1] + q[2]))) * 1.08;
   return `<div class="wk">${ds.map((z, i) => `<button data-act="day" data-d="${z}" aria-pressed="${z === sel}" aria-label="${day(z, { weekday: 'long', month: 'long', day: 'numeric' })}: ${n0(v[i][0])} of ${n0(v[i][1])} calories${v[i][2] ? ` plus ${n0(v[i][2])} earned` : ''}${v[i][0] ? ', ' + CAL[calState(z, ...v[i])][1] : ''}"><span class="wb"><i style="height:${v[i][0] / mx * 100}%;background:${v[i][0] ? CAL[calState(z, ...v[i])][0] : 'none'}"></i><u style="bottom:${v[i][1] / mx * 100}%"></u>${v[i][2] ? `<u style="bottom:${(v[i][1] + v[i][2]) / mx * 100}%;background:var(--y)"></u>` : ''}</span><b>${v[i][0] ? n0(v[i][0]) : '–'}</b>${day(z, { weekday: 'short' })}</button>`).join('')}</div>`;
 }
-V.today = () => {
-  const d = st.date, now = today(), x = S.days[d] || {}, t = E.totals(x), tg = target(d), s = cfg(), ok = E.counts(x, s.plan.k);
-  const strip = Array.from({ length: 7 }, (_, i) => E.add(d > E.add(now, -7) ? now : E.add(d, 3), i - 6));
-  const head = d === now ? 'Today' : d === E.add(now, -1) ? 'Yesterday' : day(d, { weekday: 'long' });
-  const lw = Object.keys(S.weights).filter(k => k <= d && S.weights[k].lb).sort().pop(), w = lw && S.weights[lw];
-  const lf = Object.keys(S.weights).filter(k => k <= d && S.weights[k].bf).sort().pop();
+/* Pieces shared by Today and Food */
+const dayName = d => d === today() ? 'Today' : d === E.add(today(), -1) ? 'Yesterday' : day(d, { weekday: 'long' });
+function mealList(d) {
+  const now = today(), x = S.days[d] || {};
   const e = Object.entries(x.e || {}).filter(q => q[1]).sort((a, b) => a[1].t - b[1].t), y = E.add(d, -1), ye = Object.values((S.days[y] || {}).e || {}).filter(Boolean);
-  const sup = Object.entries(S.supps).filter(q => !q[1].off).sort((a, b) => a[1].n.localeCompare(b[1].n)), took = x.s || {};
-  const meals = MEALS.map(m => {
+  return MEALS.map(m => {
     const items = e.filter(q => (q[1].m || 'Snacks') === m), k = items.reduce((a, q) => a + q[1].k, 0), rep = !items.length && ye.some(q => q.m === m && !q.x);
     return `<section class="meal"><div class="row sp"><h2>${m}</h2><div class="row"><span class="dim">${items.length ? n0(k) + ' kcal' : ''}</span><button class="ic" id="add-${m}" data-act="add" data-m="${m}" aria-label="Add to ${m}">${ic('plus')}</button></div></div>${items.length ? `<ul class="list">${items.map(([id, q]) => `<li><button class="food" data-act="entry" data-id="${id}"><span><b>${esc(q.n)}</b><small>${esc([q.b, amt(q)].filter(Boolean).join(', '))}<br>${macs(q)}</small></span><span class="num">${n0(q.k)}</span></button></li>`).join('')}</ul>` : rep ? `<button class="link" data-act="repeat" data-m="${m}">Repeat ${d === now ? 'yesterday’s' : short(y) + '’s'} ${m.toLowerCase()}</button>` : ''}</section>`;
   }).join('');
-  return `<div class="wrap" style="padding-top:12px"><div class="row sp"><div class="row" style="gap:0"><button class="ic" id="d-" data-act="step" data-n="-1" aria-label="Previous day" style="margin-left:-12px">${ic('left')}</button><h1>${head}</h1><button class="ic" id="d+" data-act="step" data-n="1" aria-label="Next day" ${d >= now ? 'disabled style="opacity:.3"' : ''}>${ic('right')}</button><small>${short(d)}</small></div><button class="btn" style="background:#800000;color:#fff" data-act="pause">SOS</button></div>
+}
+function weekSec(d) {
+  const now = today();
+  const strip = Array.from({ length: 7 }, (_, i) => E.add(d > E.add(now, -7) ? now : E.add(d, 3), i - 6));
+  return `<h2 style="margin-top:28px">Calories, last 7 days</h2>${weekBars(strip, d)}<div class="leg"><span><span class="sw" style="background:var(--ok)"></span>On target</span><span><span class="sw" style="background:var(--lo)"></span>Under</span><span><span class="sw" style="background:var(--hi)"></span>Over</span></div><small>On target means within 10% of that day’s goal, the white line. Today stays gray until you get there.${strip.some(z => earned(z)) ? ' A yellow line shows your goal plus the calories you earned from workouts, and eating up to it still counts as on target.' : ''}</small>`;
+}
+function countCard(d) {
+  const now = today(), x = S.days[d] || {}, t = E.totals(x), ok = E.counts(x, cfg().plan.k);
+  return t.n && d < now ? `<div class="card row sp" style="margin-top:14px"><span><b>${ok ? 'Counts' : 'Doesn’t count'} toward your burn estimate</b><br><small>Leave out days you only partly logged.</small></span><button class="link" id="full" data-act="full" data-v="${ok ? 0 : 1}" style="flex:none">${ok ? 'Leave it out' : 'Count it'}</button></div>` : '';
+}
+V.today = () => {
+  const d = st.date, now = today(), x = S.days[d] || {}, t = E.totals(x), tg = target(d), s = cfg();
+  const lw = Object.keys(S.weights).filter(k => k <= d && S.weights[k].lb).sort().pop(), w = lw && S.weights[lw];
+  const lf = Object.keys(S.weights).filter(k => k <= d && S.weights[k].bf).sort().pop();
+  const sup = Object.entries(S.supps).filter(q => !q[1].off).sort((a, b) => a[1].n.localeCompare(b[1].n)), took = x.s || {};
+  return `<div class="wrap" style="padding-top:12px"><div class="row sp"><div class="row" style="gap:0"><button class="ic" id="d-" data-act="step" data-n="-1" aria-label="Previous day" style="margin-left:-12px">${ic('left')}</button><h1>${dayName(d)}</h1><button class="ic" id="d+" data-act="step" data-n="1" aria-label="Next day" ${d >= now ? 'disabled style="opacity:.3"' : ''}>${ic('right')}</button><small>${short(d)}</small></div><button class="btn" style="background:#800000;color:#fff" data-act="pause">SOS</button></div>
 ${mode === 'off' ? '<p class="card">Your saved log isn’t available in this view, so nothing you enter here will be kept.</p>' : ''}
 <div class="wt"><button data-act="weigh"><small>Weight</small><span class="num">${w ? W(w.lb) + ' ' + wu() : 'Weigh in'}</span><small>${w ? (w.src === 'health' ? 'Apple Health, ' : w.src === 'google' ? 'Google Health, ' : 'Logged ') + (lw === now ? 'today' : short(lw)) : ''}</small></button><button class="r" ${lf ? `data-act="bf" data-d="${lf}"` : 'data-act="weigh" data-f="w-b"'}><small>Body fat</small><span class="num">${lf ? n1(S.weights[lf].bf) + '%' : 'Add'}</span><small>${lf ? (lf === now ? 'Today' : short(lf)) : 'No reading yet'}</small></button></div>
 ${gauges(t, tg, d === now, earned(d))}
 ${macroLines(t, tg, s.plan.fi || Math.round(tg.k * .014))}
-<h2 style="margin-top:28px">Calories, last 7 days</h2>${weekBars(strip, d)}<div class="leg"><span><span class="sw" style="background:var(--ok)"></span>On target</span><span><span class="sw" style="background:var(--lo)"></span>Under</span><span><span class="sw" style="background:var(--hi)"></span>Over</span></div><small>On target means within 10% of that day’s goal, the white line. Today stays gray until you get there.${strip.some(z => earned(z)) ? ' A yellow line shows your goal plus the calories you earned from workouts, and eating up to it still counts as on target.' : ''}</small>
+${weekSec(d)}
 <section class="meal" style="margin-top:28px"><div class="row sp"><h2>Supplements</h2><div class="row"><span class="dim">${sup.length ? sup.filter(q => took[q[0]]).length + ' of ' + sup.length : ''}</span><a class="link" href="#supps" style="color:inherit;display:grid;place-items:center">Calendar</a><button class="ic" data-act="supp" aria-label="Add a supplement">${ic('plus')}</button></div></div>${sup.length ? `<ul class="list">${sup.map(([id, q]) => `<li><button class="sup" id="s-${id}" role="checkbox" aria-checked="${!!took[id]}" data-act="take" data-id="${id}"><i>${took[id] ? ic('ok') : ''}</i><span><b>${esc(q.n)}</b><small>${esc(q.dose || '')}</small></span></button><button class="ic" data-act="supp" data-id="${id}" aria-label="Edit ${esc(q.n)}">${ic('edit')}</button></li>`).join('')}</ul>` : '<p class="note" style="padding:12px 0">Add what you take, then check it off each day.</p>'}</section>
 ${workToday(d)}
-<div class="meals">${meals}</div>
+<div class="meals">${mealList(d)}</div>
 <div class="tiles" style="grid-template-columns:1fr 1fr;margin-top:26px"><div><button class="t" data-act="water"><small>Water</small><span class="num">${n0(x.water)} / ${s.water} oz</span></button><button class="ic a" id="w8" data-act="w8" aria-label="Add 8 ounces of water">${ic('plus')}</button></div><div><button class="t" data-act="steps"><small>Steps</small><span class="num">${x.steps ? n0(x.steps) : 'Add'}</span></button></div></div>
-${t.n && d < now ? `<div class="card row sp" style="margin-top:14px"><span><b>${ok ? 'Counts' : 'Doesn’t count'} toward your burn estimate</b><br><small>Leave out days you only partly logged.</small></span><button class="link" id="full" data-act="full" data-v="${ok ? 0 : 1}" style="flex:none">${ok ? 'Leave it out' : 'Count it'}</button></div>` : ''}</div>`;
+${countCard(d)}</div>`;
+};
+V.food = () => {
+  const d = st.date, now = today(), t = E.totals(S.days[d] || {}), tg = target(d), ex = earned(d), all = tg.k + ex, left = all - t.k;
+  return `<div class="wrap" style="padding-top:20px"><h1>Food</h1>
+<div class="row sp pager"><button class="ic" id="d-" data-act="step" data-n="-1" aria-label="Previous day">${ic('left')}</button><div style="text-align:center"><h2>${dayName(d)}</h2><small>${short(d)}</small></div><button class="ic" id="d+" data-act="step" data-n="1" aria-label="Next day" ${d >= now ? 'disabled style="opacity:.3"' : ''}>${ic('right')}</button></div>
+${mode === 'off' ? '<p class="card" style="margin-top:12px">Your saved log isn’t available in this view, so nothing you enter here will be kept.</p>' : ''}
+<div style="margin-top:16px"><div class="row sp" style="align-items:end;flex-wrap:wrap;gap:2px 10px;white-space:nowrap"><span class="num hero" style="color:var(--k)">${n0(Math.abs(left))} ${left < -.5 ? 'over' : 'left'}</span><span class="dim">${n0(t.k)} of ${n0(all)} kcal</span></div><div class="bar" style="height:12px;border-radius:6px;margin-top:8px;background:#262626"><i style="width:${Math.min(100, all ? t.k / all * 100 : 0)}%;background:var(--k);border-radius:6px"></i></div>${ex ? `<small style="display:block;margin-top:6px">Includes ${n0(ex)} kcal earned from workouts</small>` : ''}</div>
+${macroLines(t, tg, cfg().plan.fi || Math.round(tg.k * .014))}
+<div class="g2" style="margin-top:22px"><button class="btn alt" data-act="fscan">${ic('scan')}Scan</button><button class="btn alt" data-act="add" data-t="Quick add">${ic('edit')}Quick add</button></div>
+<div class="meals" style="margin-top:28px">${mealList(d)}</div>
+${countCard(d)}
+${weekSec(d)}
+<ul class="list" style="margin-top:22px;border-top:1px solid var(--line)"><li><a class="food" href="#pantry" style="color:inherit;text-decoration:none"><span><b>Saved foods and recipes</b><small>${Object.keys(S.foods).length} foods, ${Object.keys(S.recipes).length} recipes</small></span>${ic('right')}</a></li></ul></div>`;
 };
 const span = n => { const t = today(); let a = E.add(t, 1 - n); if (n > 9000) { const k = [...Object.keys(D.T), ...Object.keys(S.days)].sort()[0] || t; a = k < E.add(t, -13) ? k : E.add(t, -13); } const o = []; for (let d = a; d <= t; d = E.add(d, 1)) o.push(d); return o; };
 const ago = n => { const t = today(), a = D.T[E.add(t, -n)]; return a == null ? null : D.T[t] - a; };
@@ -342,7 +367,7 @@ const planBody = () => {
 };
 V.pantry = () => {
   const q = st.q.toLowerCase(); L = mine().filter(f => (st.tab === 'Foods' ? f.src === 'foods' : st.tab === 'Recipes' ? f.src === 'recipes' : f.fav) && (f.n + ' ' + (f.b || '')).toLowerCase().includes(q)).sort((a, b) => a.n.localeCompare(b.n));
-  return `<div class="field"><div class="wrap" style="padding-block:20px 18px"><div class="row sp"><div class="row" style="gap:0"><a class="ic" href="#prefs" aria-label="Back to Settings" style="color:inherit;margin-left:-12px">${ic('left')}</a><h1>Foods</h1></div><button class="btn" data-act="${st.tab === 'Recipes' ? 'newrecipe' : 'newfood'}">${ic('plus')}${st.tab === 'Recipes' ? 'New recipe' : 'New food'}</button></div><input id="pq" type="search" placeholder="Search saved foods" aria-label="Search saved foods" value="${esc(st.q)}" style="margin-top:14px;"></div></div>
+  return `<div class="field"><div class="wrap" style="padding-block:20px 18px"><div class="row sp"><div class="row" style="gap:0"><a class="ic" href="#${st.pb || 'prefs'}" aria-label="Back to ${st.pb === 'food' ? 'Food' : 'Settings'}" style="color:inherit;margin-left:-12px">${ic('left')}</a><h1>Foods</h1></div><button class="btn" data-act="${st.tab === 'Recipes' ? 'newrecipe' : 'newfood'}">${ic('plus')}${st.tab === 'Recipes' ? 'New recipe' : 'New food'}</button></div><input id="pq" type="search" placeholder="Search saved foods" aria-label="Search saved foods" value="${esc(st.q)}" style="margin-top:14px;"></div></div>
 <div class="wrap"><div class="seg" style="margin-top:16px">${['Foods', 'Recipes', 'Favorites'].map(t => `<button id="t${t}" data-act="tab" data-t="${t}" aria-pressed="${st.tab === t}">${t}</button>`).join('')}</div><div id="plist" style="margin-top:8px">${plist()}</div></div>`;
 };
 const plist = () => L.length ? `<ul class="list">${L.map((f, i) => foodRow(f, i, 'manage')).join('')}</ul>` : `<div class="card" style="margin-top:12px"><b>${st.q ? 'No match in your saved foods' : st.tab === 'Foods' ? 'No saved foods yet' : st.tab === 'Recipes' ? 'No recipes yet' : 'No favorites yet'}</b><p class="note">${st.tab === 'Recipes' ? 'Build one from foods and log it by the serving.' : st.tab === 'Favorites' ? 'Tap the heart on any food to keep it here.' : 'Save packaged foods you eat often, or snap their label from Add food.'}</p></div>`;
@@ -399,11 +424,11 @@ function draw(force) {
   calc(); const r = cfg() ? route() : 'setup', foc = document.activeElement && view.contains(document.activeElement) ? document.activeElement : null, fid = foc && foc.id, pos = foc && foc.selectionStart;
   if (r === 'setup' && lastRoute === 'setup') return;
   if ((r === 'prefs' || r === 'work') && lastRoute === r && foc && foc.tagName === 'INPUT' && force !== true) return;
-  if (r !== lastRoute) { scrollTo(0, 0); }
+  if (r !== lastRoute) { scrollTo(0, 0); if (r === 'pantry' && lastRoute) st.pb = lastRoute === 'food' ? 'food' : 'prefs'; }
   view.innerHTML = V[r](); lastRoute = r; if (r === 'setup' || r === 'prefs') wire();
   $('#dock').hidden = $('#fab').hidden = r === 'setup'; $('#fab').style.display = r === 'setup' || r === 'prefs' || r === 'work' || r === 'supps' ? 'none' : '';
-  $('#dock div').innerHTML = [['today', 'Today'], ['work', 'Workouts'], ['supps', 'Supplements'], ['trends', 'Trends'], ['prefs', 'Settings']].map(([k, n]) => `<a href="#${k}" ${r === k || (k === 'prefs' && r === 'pantry') ? 'aria-current="page"' : ''}>${ic(k === 'prefs' ? 'set' : k === 'supps' ? 'pill' : k)}${n}</a>`).join('');
-  $('#fab').className = r === 'today' ? '' : 'mini'; $('#fab').setAttribute('aria-label', 'Add food'); $('#fab').innerHTML = ic('plus') + (r === 'today' ? 'Add food' : '');
+  $('#dock div').innerHTML = [['today', 'Today'], ['food', 'Food'], ['work', 'Workouts'], ['supps', 'Supplements'], ['trends', 'Trends'], ['prefs', 'Settings']].map(([k, n]) => `<a href="#${k}" aria-label="${n}" title="${n}" ${r === k || (r === 'pantry' && k === (st.pb || 'prefs')) ? 'aria-current="page"' : ''}><i>${ic(k === 'prefs' ? 'set' : k === 'supps' ? 'pill' : k)}</i></a>`).join('');
+  const wide = r === 'today' || r === 'food'; $('#fab').className = wide ? '' : 'mini'; $('#fab').setAttribute('aria-label', 'Add food'); $('#fab').innerHTML = ic('plus') + (wide ? 'Add food' : '');
   if (r === 'trends') charts();
   if (fid) { const e = document.getElementById(fid); if (e) { e.focus({ preventScroll: true }); if (pos != null && e.setSelectionRange) try { e.setSelectionRange(pos, pos); } catch (_) { } } }
 }
@@ -749,7 +774,8 @@ const ACT = {
   scan: () => { A.code = ''; open('scan'); }, web: () => web(A.q.trim()), rec: () => open('rec'), supp: b => open('supp', { id: b.dataset.id }), take: b => { const id = b.dataset.id; putDay(st.date, { s: { [id]: !((S.days[st.date] || {}).s || {})[id] } }); },
   delsupp: () => { const id = cur.a.id, f = S.supps[id]; close(); save('supps', id, { ...f, off: true }); toast(`${f.n} removed`, () => save('supps', id, f)); },
   close, back: () => open('add'), step: b => { st.date = E.add(st.date, +b.dataset.n); if (st.date > today()) st.date = today(); draw(); }, day: b => { st.date = b.dataset.d; draw(); }, flip: () => { st.left = !st.left; draw(); }, rng: b => { st.rng = +b.dataset.n; draw(); }, tab: b => { st.tab = b.dataset.t; draw(); },
-  add: b => { Object.assign(A, { mode: 'Search', m: b.dataset.m || mealNow(), q: '', web: null, items: [], note: '', pick: false, code: '' }); open('add'); const q = $('#q'); if (q && matchMedia('(pointer:fine)').matches) q.focus(); },
+  fscan: () => { Object.assign(A, { mode: 'Search', m: mealNow(), q: '', web: null, items: [], note: '', pick: false }); ACT.scan(); },
+  add: b => { Object.assign(A, { mode: b.dataset.t || 'Search', m: b.dataset.m || mealNow(), q: '', web: null, items: [], note: '', pick: false, code: '' }); open('add'); const q = $('#q'); if (q && matchMedia('(pointer:fine)').matches) q.focus(); },
   amode: b => { if (ctl) ctl.abort(); Object.assign(A, { mode: b.dataset.t, items: [], note: '' }); open('add'); }, pick: b => { const f = L[+b.dataset.i]; open('food', { f, a: f.last && f.last.a, u: f.last && f.last.u }); },
   quickadd: b => { const f = L[+b.dataset.i], x = entry(f, f.last ? f.last.a : 1, f.last ? f.last.u : 'serving', A.m); if (A.pick) { R.items.push(x); A.pick = false; return open('recipe'); } if (A.code) learn(f); log([x], cur ? st.date : today(), cur ? A.m : mealNow()); },
   manage: b => { const f = L[+b.dataset.i]; if (f.src === 'recipes') { Object.assign(R, { id: f.id, n: f.n, serv: f.serv, items: [...f.items] }); open('recipe'); } else open('edit', { id: f.id, f }); },
