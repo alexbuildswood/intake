@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:dark;--w:#B8E04A;--b:#FF9EC7;--k:#FF8A3D;--y:#F2D13C;--ok:#5FCB7A;--s:#6EC1FF;--lo:#F2D13C;--hi:#F08A8A;
+:root{color-scheme:dark;--w:#B8E04A;--b:#FF9EC7;--k:#FF8A3D;--y:#F2D13C;--ok:#5FCB7A;--s:#6EC1FF;--out:#6F93B5;--lo:#F2D13C;--hi:#F08A8A;
 --bg:#000;--card:#1a1a1a;--line:#333;--ink:#fff;--dim:#a8a8a8;
 --field:var(--bg);--fink:var(--ink);--fdim:var(--dim);--fline:var(--line);--pri:var(--ink);--prit:var(--bg);--glass:var(--card);
 --p:#C93A7C;--f:#1BA6AE;--c:#7C86F0;--o:#8a8a8a}
@@ -70,8 +70,8 @@ dialog.tall{height:94dvh}dialog::backdrop{background:#000a}
 .day td,.day th{font-size:16px;padding:9px 0 9px 8px}.day td b{font-size:19px}.day tr.k b{font-size:26px}.day td.m{border:0;padding:0 0 10px}.day .bar{margin:0}
 .goal{padding:18px 0;border-bottom:2px solid var(--ink)}.goal small{display:block}.hero{font-size:32px;display:block;letter-spacing:-.02em}
 .gp{display:block;width:100%;max-width:500px;margin:10px auto 6px;overflow:visible}.gp text{font:600 14px -apple-system,system-ui,sans-serif;fill:var(--ink)}.gp text.q{font-weight:500;font-size:13px;fill:var(--dim)}
-.gauges{display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:center;padding:18px 0;border-bottom:2px solid var(--ink)}.gauges.one{grid-template-columns:minmax(0,340px);justify-content:center}.gauges small,.gauges b{display:block}.gauges h2{font-size:17px;margin-bottom:8px}.gauges .hero{margin-top:2px}
-.dial{display:block;width:100%;max-width:340px;margin:auto;overflow:visible}.dial text{font:600 16px -apple-system,system-ui,sans-serif;fill:var(--dim)}.nd{transform-origin:100px 104px}
+.gauges{display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:center;padding:18px 0;border-bottom:2px solid var(--ink)}.gauges.three{grid-template-columns:repeat(3,minmax(0,1fr))}.gauges small,.gauges b{display:block}.gauges h2{font-size:17px;margin-bottom:8px}.gauges .hero{margin-top:2px}
+.dial{display:block;width:100%;max-width:340px;margin:auto;overflow:visible}.dial text{font:600 16px -apple-system,system-ui,sans-serif;fill:var(--dim)}.nd{transform-origin:100px 104px}.seg{scroll-margin-top:calc(12px + env(safe-area-inset-top,0px))}@media(max-width:599px){.gauges.three{gap:10px}.gauges.three h2{font-size:15px;white-space:nowrap}.gauges.three .hero{font-size:clamp(20px,6.2vw,28px)}.gauges.three b{font-size:15px}.gauges.three .dial text{font-size:25px;transform:translateY(9px)}.gauges.three .dial{margin-bottom:8px}}
 .ew{padding:18px 0 6px;border-bottom:2px solid var(--ink)}.ew small{display:block}.ew .num{display:block;font-size:22px}.ew .r{text-align:right}.sky{position:relative;max-width:520px;margin:10px auto 0}.sky svg{display:block;width:100%;overflow:visible}.sky p{position:relative;height:40px;margin-top:8px}.sky span{position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:13px;line-height:1.35;color:var(--dim)}.sky b{display:block;font-size:14px;font-weight:600}.sky .on{color:var(--ink)}
 .lines{display:grid;gap:12px;margin-top:18px;font-size:15px}.lines .bar{height:5px;border-radius:3px;margin-top:5px;background:#262626}.lines i{border-radius:3px}
 .circs{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:440px;margin:14px auto 12px}.circ{display:block;width:100%;margin-bottom:8px}.circs>div{text-align:center}.circ text{font:500 15px -apple-system,system-ui,sans-serif;fill:var(--dim)}.circ .b{font-size:38px;font-weight:700;fill:var(--ink)}
