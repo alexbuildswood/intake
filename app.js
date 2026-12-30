@@ -35,7 +35,7 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 33; // keep in step with sw.js
+const VER = 34; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
 let checkApp = null;
 function updates() {
@@ -151,12 +151,12 @@ function weightGoal() {
   }
   return `<div class="goal"><div class="row sp"><span><span class="num hero">${left < .05 ? 'Goal reached' : W(left) + ' ' + wu() + ' to go'}</span><small>${done < -.05 ? `${W(-done)} ${wu()} from your start, going the other way` : `${W(done)} of ${W(all)} ${wu()} done`}</small></span><span class="num hero">${Math.floor(pc)}%</span></div>${svg}<small>${svg ? 'The dotted path assumes you keep your chosen pace.' : ''}</small></div>`;
 }
-// Dial: a solid band fills to the value, a needle points at it, a long mark shows the goal
+// Dial: a solid band fills to the value, a needle points at it, a long mark shows the goal (a goal above 1 draws no mark)
 function dial(v, goal, l, r, label, col, band, rest = '#2b2b2b') {
   const P = (q, R) => { const z = Math.PI * (1 - q); return (100 + R * Math.cos(z)).toFixed(1) + ' ' + (104 - R * Math.sin(z)).toFixed(1); }, x = Math.max(0, Math.min(1, v)); let g = '';
   const arc = q => `M${P(0, 82)}A82 82 0 0 1 ${P(q, 82)}`;
   g = `<path d="${arc(1)}" fill="none" stroke="${rest}" stroke-width="18" stroke-linecap="round"/>${band ? `<path d="M${P(band[0], 82)}A82 82 0 0 1 ${P(band[1], 82)}" fill="none" stroke="var(--y)" stroke-width="18"/>` : ''}${x > .004 ? `<path d="${arc(x)}" fill="none" stroke="${col}" stroke-width="18" stroke-linecap="round"/>` : ''}`;
-  return `<svg class="dial" viewBox="0 0 200 136" role="img" aria-label="${label}">${g}<path d="M${P(goal, 66)}L${P(goal, 100)}" stroke="var(--bg)" stroke-width="10"/><path d="M${P(goal, 66)}L${P(goal, 100)}" stroke="var(--ink)" stroke-width="5"/>${band ? `<path d="M${P(band[1], 66)}L${P(band[1], 100)}" stroke="var(--bg)" stroke-width="10"/><path d="M${P(band[1], 66)}L${P(band[1], 100)}" stroke="var(--y)" stroke-width="5"/>` : ''}<g class="nd" style="transform:rotate(${(x * 180 - 90).toFixed(1)}deg)"><path d="M96.500 104L99 44H101L103.500 104Z" fill="var(--ink)"/></g><circle cx="100" cy="104" r="8" fill="var(--ink)"/><circle cx="100" cy="104" r="3" fill="var(--bg)"/><text x="18" y="126" text-anchor="middle">${l}</text>${goal < 1 ? '' : `<text x="182" y="126" text-anchor="middle">${r}</text>`}</svg>`;
+  return `<svg class="dial" viewBox="0 0 200 136" role="img" aria-label="${label}">${g}${goal > 1 ? '' : `<path d="M${P(goal, 66)}L${P(goal, 100)}" stroke="var(--bg)" stroke-width="10"/><path d="M${P(goal, 66)}L${P(goal, 100)}" stroke="var(--ink)" stroke-width="5"/>`}${band ? `<path d="M${P(band[1], 66)}L${P(band[1], 100)}" stroke="var(--bg)" stroke-width="10"/><path d="M${P(band[1], 66)}L${P(band[1], 100)}" stroke="var(--y)" stroke-width="5"/>` : ''}<g class="nd" style="transform:rotate(${(x * 180 - 90).toFixed(1)}deg)"><path d="M96.500 104L99 44H101L103.500 104Z" fill="var(--ink)"/></g><circle cx="100" cy="104" r="8" fill="var(--ink)"/><circle cx="100" cy="104" r="3" fill="var(--bg)"/><text x="18" y="126" text-anchor="middle">${l}</text>${goal < 1 ? '' : `<text x="182" y="126" text-anchor="middle">${r}</text>`}</svg>`;
 }
 // Calories burned come from the Fitbit through Google Health: { at: last sync, d: { day: kcal } }
 const outs = () => (S.app.burned || {}).d || {}, outAt = () => (S.app.burned || {}).at || 0;
@@ -168,7 +168,7 @@ const versus = (a, b) => Math.abs(a - b) < .5 ? ['Even', ''] : [n0(Math.abs(a - 
 // When more was eaten than burned, the arc is what was eaten and the white mark shows the burn.
 function ioGauge(d, a) {
   const b = outs()[d] || 0, [n, w] = versus(a, b), so = d === today() ? ' so far' : '';
-  return `<div role="button" tabindex="0" data-act="io" data-d="${d}" aria-label="Calories in vs. out. Open the chart in Trends" style="cursor:pointer"><h2>In vs. out</h2>${b ? dial(Math.min(1, a / b), a > b ? b / a : 1, '0', n0(b), `Ate ${n0(a)} of the ${n0(b)} calories burned`, 'var(--k)', null, 'var(--out)') : dial(0, 1, '0', '', 'No calories burned yet', 'var(--k)')}${b ? `<span class="num hero" style="color:var(${a > b ? '--k' : '--out'})">${n}</span><b>${w ? w + so : 'in and out'}</b><small style="color:var(--k)">Ate ${n0(a)}</small><small style="color:var(--ink)">Burned ${n0(b)}</small>${asOf(d) ? `<small style="white-space:nowrap">${asOf(d)}</small>` : ''}` : `<span class="num hero">–</span><b>No burn yet</b><small>${HOSTED ? gid() ? 'Sync to add it' : 'Connect in Settings' : 'Syncs in the web version'}</small>`}<span style="text-decoration:underline;text-underline-offset:3px;font-weight:600;font-size:15px">Trends</span></div>`;
+  return `<div role="button" tabindex="0" data-act="io" data-d="${d}" aria-label="Calories in vs. out. Open the chart in Trends" style="cursor:pointer"><h2>In vs. out</h2>${b ? dial(Math.min(1, a / b), a > b ? b / a : 2, '0', n0(b), `Ate ${n0(a)} of the ${n0(b)} calories burned`, 'var(--k)', null, 'var(--out)') : dial(0, 2, '0', '', 'No calories burned yet', 'var(--k)')}${b ? `<span class="num hero" style="color:var(${a > b ? '--k' : '--out'})">${n}</span><b>${w ? w + so : 'in and out'}</b><small style="color:var(--k)">Ate ${n0(a)}</small><small style="color:var(--ink)">Burned ${n0(b)}</small>${asOf(d) ? `<small style="white-space:nowrap">${asOf(d)}</small>` : ''}` : `<span class="num hero">–</span><b>No burn yet</b><small>${HOSTED ? gid() ? 'Sync to add it' : 'Connect in Settings' : 'Syncs in the web version'}</small>`}<span style="text-decoration:underline;text-underline-offset:3px;font-weight:600;font-size:15px">Trends</span></div>`;
 }
 function gauges(t, tg, wt, ex, d) {
   const s = cfg(), g = s.goal, all = tg.k + ex, L = all - t.k, G1 = Math.min(.8, .95 * tg.k / all), at = k => k / tg.k * G1; let w = '';
