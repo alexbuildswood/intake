@@ -35,7 +35,7 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 36; // keep in step with sw.js
+const VER = 37; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
 let checkApp = null;
 function updates() {
@@ -151,10 +151,11 @@ function weightGoal() {
   }
   return `<div class="goal"><div class="row sp"><span><span class="num hero">${left < .05 ? 'Goal reached' : W(left) + ' ' + wu() + ' to go'}</span><small>${done < -.05 ? `${W(-done)} ${wu()} from your start, going the other way` : `${W(done)} of ${W(all)} ${wu()} done`}</small></span><span class="num hero">${Math.floor(pc)}%</span></div>${svg}<small>${svg ? 'The dotted path assumes you keep your chosen pace.' : ''}</small></div>`;
 }
-// Dial: a solid band fills to the value, a needle points at it, a long mark shows the goal (a goal above 1 draws no mark)
-function dial(v, goal, label, col, rest = '#2b2b2b') {
-  const P = (q, R) => { const z = Math.PI * (1 - q); return (100 + R * Math.cos(z)).toFixed(1) + ' ' + (104 - R * Math.sin(z)).toFixed(1); }, x = Math.max(0, Math.min(1, v)), arc = (q, c) => `<path d="M${P(0, 82)}A82 82 0 0 1 ${P(q, 82)}" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round"/>`, mark = `M${P(goal, 66)}L${P(goal, 100)}`;
-  return `<svg class="dial" viewBox="0 0 200 116" role="img" aria-label="${label}">${arc(1, rest)}${x > .004 ? arc(x, col) : ''}${goal > 1 ? '' : `<path d="${mark}" stroke="var(--bg)" stroke-width="10"/><path d="${mark}" stroke="var(--ink)" stroke-width="5"/>`}<g class="nd" style="transform:rotate(${(x * 180 - 90).toFixed(1)}deg)"><path d="M96.500 104L99 44H101L103.500 104Z" fill="var(--ink)"/></g><circle cx="100" cy="104" r="8" fill="var(--ink)"/><circle cx="100" cy="104" r="3" fill="var(--bg)"/></svg>`;
+// Dial: a solid band fills to the value, a needle points at it, a long mark shows the goal (a goal above 1 draws no mark).
+// `plus` is where the goal ends up once workout calories are added: a yellow stretch with its own mark.
+function dial(v, goal, label, col, rest = '#2b2b2b', plus = 0) {
+  const P = (q, R) => { const z = Math.PI * (1 - q); return (100 + R * Math.cos(z)).toFixed(1) + ' ' + (104 - R * Math.sin(z)).toFixed(1); }, x = Math.max(0, Math.min(1, v)), arc = (q, c) => `<path d="M${P(0, 82)}A82 82 0 0 1 ${P(q, 82)}" fill="none" stroke="${c}" stroke-width="18" stroke-linecap="round"/>`, mark = (q, c) => `<path d="M${P(q, 66)}L${P(q, 100)}" stroke="var(--bg)" stroke-width="10"/><path d="M${P(q, 66)}L${P(q, 100)}" stroke="${c}" stroke-width="5"/>`;
+  return `<svg class="dial" viewBox="0 0 200 116" role="img" aria-label="${label}">${arc(1, rest)}${plus ? `<path d="M${P(goal, 82)}A82 82 0 0 1 ${P(plus, 82)}" fill="none" stroke="var(--y)" stroke-width="18"/>` : ''}${x > .004 ? arc(x, col) : ''}${goal > 1 ? '' : mark(goal, 'var(--ink)')}${plus ? mark(plus, 'var(--y)') : ''}<g class="nd" style="transform:rotate(${(x * 180 - 90).toFixed(1)}deg)"><path d="M96.500 104L99 44H101L103.500 104Z" fill="var(--ink)"/></g><circle cx="100" cy="104" r="8" fill="var(--ink)"/><circle cx="100" cy="104" r="3" fill="var(--bg)"/></svg>`;
 }
 // Calories burned come from the Fitbit through Google Health: { at: last sync, d: { day: kcal } }
 const outs = () => (S.app.burned || {}).d || {}, outAt = () => (S.app.burned || {}).at || 0;
@@ -179,7 +180,7 @@ function ioGauge(d, a) {
 let more = false; try { more = localStorage.getItem('intake-more') === '1'; } catch (_) { }
 const setMore = () => { more = !more; try { localStorage.setItem('intake-more', more ? '1' : '0'); } catch (_) { } draw(); };
 function gauges(t, tg, wt, ex, d) {
-  const s = cfg(), g = s.goal, all = tg.k + ex, L = all - t.k, [col, word] = CAL[calState(d, t.k, tg.k, ex) || 'under'], b = outs()[d] || 0, rows = []; let w = '';
+  const s = cfg(), g = s.goal, all = tg.k + ex, L = all - t.k, G1 = Math.min(.8, .95 * tg.k / all), at = k => k / tg.k * G1, [col, word] = CAL[calState(d, t.k, tg.k, ex) || 'under'], b = outs()[d] || 0, rows = []; let w = '';
   const lw = Object.keys(S.weights).filter(k => k <= d && S.weights[k].lb).sort().pop(), src = lw && S.weights[lw].src;
   if (wt && g.mode !== 'keep' && g.target && D.lb) {
     const sg = g.mode === 'lose' ? 1 : -1, all = sg * (s.startLb - g.target), done = sg * (s.startLb - D.lb), left = sg * (D.lb - g.target), q = all > 0 ? Math.max(0, Math.min(1, done / all)) : 1, pc = Math.floor(q * 100);
@@ -188,7 +189,7 @@ function gauges(t, tg, wt, ex, d) {
   }
   if (lw) rows.push(['Last weigh-in', `${lw === today() ? 'Today' : short(lw)}${src === 'health' ? ', Apple Health' : src === 'google' ? ', Google Health' : ''}`]);
   rows.push(['Calorie goal', `${n0(tg.k)}${ex ? ` + ${n0(ex)} workout` : ''}`], ['Eaten', n0(t.k)]); if (b) rows.push(['Burned', `${n0(b)}${asOf(d) ? `, ${asOf(d)}` : ''}`]);
-  return `<div class="gauges${w ? ' three' : ''}">${w}${gaugeCol(`data-act="mix" aria-label="Calorie goal: ${n0(t.k)} of ${n0(all)} eaten, ${word}. Change it"`, 'Calorie goal', dial(t.k / all * .8, .8, `${n0(t.k)} of ${n0(all)} calories eaten, ${word}`, col), n0(Math.abs(L)), L < -.5 ? 'over goal' : 'left', `${n0(t.k)} of ${n0(all)}`, col)}${ioGauge(d, t.k)}<button class="gm" id="gm" data-act="gmore" aria-expanded="${more}">${more ? 'Hide details' : 'Details'}</button>${more ? `<div class="gx">${rows.map(([a, c]) => `<div class="kv"><span>${a}</span><b>${c}</b></div>`).join('')}<div class="leg">${[['--lo', 'Under'], ['--ok', 'In zone'], ['--hi', 'Over']].map(([c, n]) => `<span><span class="sw" style="background:var(${c})"></span>${n}</span>`).join('')}</div></div>` : ''}</div>`;
+  return `<div class="gauges${w ? ' three' : ''}">${w}${gaugeCol(`data-act="mix" aria-label="Calorie goal: ${n0(t.k)} of ${n0(all)} eaten, ${word}. Change it"`, 'Calorie goal', dial(at(t.k), G1, `${n0(t.k)} of ${n0(all)} calories eaten${ex ? `, including ${n0(ex)} from workouts` : ''}, ${word}`, col, undefined, ex ? at(all) : 0), n0(Math.abs(L)), L < -.5 ? 'over goal' : 'left', ex ? `${n0(t.k)} eaten<br><span style="white-space:nowrap">${n0(tg.k)} <b style="display:inline;font-size:inherit;color:var(--y)">+ ${n0(ex)}</b></span>` : `${n0(t.k)} of ${n0(tg.k)}`, col)}${ioGauge(d, t.k)}<button class="gm" id="gm" data-act="gmore" aria-expanded="${more}">${more ? 'Hide details' : 'Details'}</button>${more ? `<div class="gx">${rows.map(([a, c]) => `<div class="kv"><span>${a}</span><b>${c}</b></div>`).join('')}<div class="leg">${[['--lo', 'Under'], ['--ok', 'In zone'], ['--hi', 'Over']].map(([c, n]) => `<span><span class="sw" style="background:var(${c})"></span>${n}</span>`).join('')}</div></div>` : ''}</div>`;
 }
 // Eating windows: the sun crosses the day, and each window is a lit stretch of its path. Times are minutes after midnight.
 const WIN = [['Breakfast', '#FF9E6B'], ['Lunch', '#FFD166'], ['Dinner', '#FF6F61']], WIN0 = [450, 540, 660, 840, 1020, 1140];
