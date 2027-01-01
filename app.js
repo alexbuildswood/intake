@@ -35,7 +35,7 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 39; // keep in step with sw.js
+const VER = 40; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
 let checkApp = null;
 function updates() {
@@ -736,45 +736,14 @@ function pzTime() {
   };
   $('#pz-s').textContent = 'Timer started'; tick(); pzt = setInterval(tick, 200);
 }
-/* ---------- Body fat pictures: loaded once from a zip or photos, kept only in this browser ---------- */
-async function bfStore(how, fn) {
-  const db = await new Promise((r, j) => { const q = indexedDB.open('intake-photos', 1); q.onupgradeneeded = () => q.result.createObjectStore('bf'); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
-  try { return await new Promise((r, j) => { const t = db.transaction('bf', how), q = fn(t.objectStore('bf')); t.oncomplete = () => r(q.result); t.onerror = t.onabort = () => j(t.error); }); } finally { db.close(); }
-}
-let bfKeys = []; const bfLoad = () => bfStore('readonly', s => s.getAllKeys()).then(k => { bfKeys = k.map(Number).sort((a, b) => a - b); }).catch(() => {}); bfLoad();
-async function unzip(f) { // just enough to read pictures out of a .zip
-  const at = async (a, b) => new DataView(await f.slice(a, b).arrayBuffer()), e = await at(Math.max(0, f.size - 65557), f.size), out = []; let p = e.byteLength - 22, i = 0;
-  while (p >= 0 && e.getUint32(p, true) !== 0x06054b50) p--; if (p < 0) throw new Error('not a zip');
-  const n = e.getUint16(p + 10, true), off = e.getUint32(p + 16, true), c = await at(off, off + e.getUint32(p + 12, true));
-  for (let k = 0; k < n && i + 46 <= c.byteLength && c.getUint32(i, true) === 0x02014b50; k++) {
-    const how = c.getUint16(i + 10, true), len = c.getUint32(i + 20, true), nl = c.getUint16(i + 28, true), pos = c.getUint32(i + 42, true), name = new TextDecoder().decode(new Uint8Array(c.buffer, i + 46, nl));
-    out.push({ name, read: async () => { const h = await at(pos, pos + 30), s = pos + 30 + h.getUint16(26, true) + h.getUint16(28, true), raw = f.slice(s, s + len); return how ? new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() : raw; } });
-    i += 46 + nl + c.getUint16(i + 30, true) + c.getUint16(i + 32, true);
-  }
-  return out;
-}
-let bfBusy = false;
-const bfNum = t => +(t.match(/(?:^|[^\d.])(\d{1,2}(?:\.\d+)?)[\s_-]*(?:%|percent)/i) || t.match(/(?:^|[^a-z\d])(\d{1,2}(?:\.\d+)?)(?![a-z\d.])/i) || [])[1] || 0; // the percentage in a file name, ignoring digits inside codes like "8D06"
-async function bfImport(files) {
-  if (bfBusy || !files.length) return; bfBusy = true; let n = 0, bad = 0; const say = t => { const e = $('#bf-s'); if (e) e.textContent = t; };
-  try {
-    const L = []; say('Opening…'); for (const f of files) /\.zip$/i.test(f.name) ? L.push(...await unzip(f)) : L.push({ name: f.name, read: async () => f });
-    const P = L.map(x => { const b = x.name.split('/').pop(), m = b.match(/^(.*)\.(png|jpe?g|webp|heic)$/i), ok = m && b[0] !== '.'; return { ...x, pc: ok ? bfNum(m[1]) : 0, type: m ? 'image/' + m[2].toLowerCase().replace('jpg', 'jpeg') : '' }; }).filter(x => x.pc);
-    if (!P.length) { say(''); return toast('No pictures with a percentage in their file name were found.'); }
-    for (const x of P) { say(`Adding ${n + bad + 1} of ${P.length}…`); try { const b = await x.read(), u = await shrink(b.slice(0, b.size, x.type), 1400, .8); await bfStore('readwrite', s => s.put(u, x.pc)); n++; } catch (_) { bad++; } }
-    await bfLoad(); toast(n ? `${n} picture${n === 1 ? '' : 's'} added${bad ? `, ${bad} couldn’t be saved` : ''}` : 'Those pictures couldn’t be saved on this phone.');
-  } catch (_) { say(''); toast('That file couldn’t be opened. Choose the zip or the pictures themselves.'); }
-  finally { bfBusy = false; draw(true); if (cur && (cur.name === 'bf' || cur.name === 'bfset')) open(cur.name, cur.a); }
-}
-const bfPick = () => `<label>Choose your zip or pictures<input id="bf-f" type="file" accept=".zip,application/zip,image/*" multiple></label><p id="bf-s" role="status"></p><p class="note">Each file name needs its percentage, like “Body 31.png”. Pictures stay on this phone and aren’t in your backup file.</p>`;
-const bfWire = () => { const f = $('#bf-f'); if (f) f.onchange = e => bfImport([...e.target.files]); };
-const bfAdd = `<div class="sf"><button class="btn alt" data-act="weigh" data-f="w-b">Add a reading</button></div>`;
+/* ---------- Body fat pictures: body/10.jpg to body/40.jpg, plus body/37.7.jpg ---------- */
+const BF = [...Array.from({ length: 31 }, (_, i) => i + 10), 37.7];
+const bfPic = v => BF.includes(+v) ? +v : Math.min(40, Math.max(10, Math.ceil(v))); // a picture for the exact number wins; otherwise decimals round up
+try { indexedDB.deleteDatabase('intake-photos'); } catch (_) { } // the older set, from when pictures were loaded by hand
 SH.bf = { tall: true, html: a => {
-  const v = (S.weights[a.d] || {}).bf || 0, up = Math.ceil(v), whole = bfKeys.filter(k => k % 1 === 0), pc = a.pc = bfKeys.find(k => k === +v) || whole.find(k => k >= up) || whole[whole.length - 1] || bfKeys.find(k => k >= v) || bfKeys[bfKeys.length - 1], t = top(`${n1(v)}% body fat`); // a picture for the exact number wins; otherwise decimals round up
-  if (!pc) return `${t}<div class="sb"><p>Add your reference pictures once, and the one for your number will open here.</p>${bfPick()}</div>${bfAdd}`;
-  return `${t}<div class="sb bfp"><img id="bf-i" alt="Reference picture for ${pc}% body fat"><p class="note">${pc === up || pc === +v ? `${pc}% picture.` : pc > up ? `No ${up}% picture, so this is ${pc}%.` : `This is ${pc}%, your highest picture.`} People can look different at the same number.</p></div>${bfAdd}`;
-}, init: a => { bfWire(); const i = $('#bf-i'); if (i) bfStore('readonly', s => s.get(a.pc)).then(u => { i.src = u; }).catch(() => toast('That picture couldn’t be opened. Add it again in Settings.')); } };
-SH.bfset = { html: () => `${top('Body fat pictures')}<div class="sb"><p>${bfKeys.length ? `${bfKeys.length} on this phone, from ${bfKeys[0]}% to ${bfKeys[bfKeys.length - 1]}%.` : 'None on this phone yet.'}</p>${bfPick()}</div>${bfKeys.length ? '<div class="sf"><button class="btn alt" data-act="bfclear">Remove all pictures</button></div>' : ''}`, init: bfWire };
+  const v = (S.weights[a.d] || {}).bf || 0, up = Math.ceil(v), pc = bfPic(v);
+  return `${top(`${n1(v)}% body fat`)}<div class="sb bfp"><img id="bf-i" src="body/${pc}.jpg" alt="Reference picture for ${pc}% body fat"><p class="note">${pc === up || pc === +v ? `${pc}% picture.` : pc > up ? `This is ${pc}%, the lowest picture.` : `This is ${pc}%, the highest picture.`} People can look different at the same number.</p></div><div class="sf"><button class="btn alt" data-act="weigh" data-f="w-b">Add a reading</button></div>`;
+}, init: () => { $('#bf-i').onerror = () => toast('That picture couldn’t load. Check your connection and try again.'); } };
 const pzRead = () => $('#pzf') ? { t: $('#pz-t').value.trim(), q: $('#pz-q').value.split('\n').map(x => x.trim()).filter(Boolean) } : {};
 SH.water = { html: () => `${top('Water')}<div class="sb"><p class="num" style="font-size:34px">${n0((S.days[st.date] || {}).water)} oz</p><div class="g4">${[8, 12, 16, 24].map(n => `<button class="btn alt" style="padding:0" data-act="wadd" data-n="${n}">+${n}</button>`).join('')}</div><label>Set the day’s total (oz)<input id="wt" inputmode="decimal"></label></div><div class="sf"><button class="btn alt" data-act="wadd" data-n="-8">Take off 8</button><button class="btn" data-act="wset">Done</button></div>` };
 SH.steps = { html: () => `<form id="sf">${top('Steps')}<div class="sb"><label>Steps for ${st.date === today() ? 'today' : short(st.date)}<input id="stp" inputmode="numeric" value="${(S.days[st.date] || {}).steps || ''}"></label><p class="note">Copy the number from your phone’s health app.</p></div><div class="sf"><button class="btn">Save</button></div></form>`, init: () => $('#stp').focus() };
@@ -810,7 +779,7 @@ V.prefs = () => {
 ${HOSTED ? `${conn('Google Health', !!s.gs && !!gid(), gid() ? `Weight, body fat, workouts and calories burned. Last synced: ${ago2(s.gs)}` : 'Weight, body fat, workouts and calories burned. Not set up yet', gid() ? `<button class="btn alt" data-act="gsync">${s.gs ? 'Sync' : 'Connect'}</button>` : '')}<details><summary>Set up Google Health</summary><ol class="note" style="padding-left:20px;margin:0 0 10px;display:grid;gap:8px"><li>At console.cloud.google.com, make a project and turn on the Google Health API.</li><li>Under Audience, choose External, leave it in Testing, and add your own Google account as a test user.</li><li>Under Data Access, add the read-only scopes for activity and fitness, and health metrics and measurements.</li><li>Under Clients, create a Web application client. Add this as an authorized JavaScript origin: <b style="user-select:all">${esc(location.origin)}</b></li><li>Paste the client ID below, then tap Connect.</li></ol><label>Google client ID<input id="o-g" autocomplete="off" value="${esc(gid())}"></label></details>${conn('Apple Health', !!s.hs, `Weight and body fat. Last synced: ${ago2(s.hs)}`, s.hs ? '<a class="btn alt" href="shortcuts://run-shortcut?name=Intake">Sync</a>' : '')}<details><summary>Set up Apple Health</summary><ol class="note" style="padding-left:20px;margin:0;display:grid;gap:8px"><li>In Shortcuts, make a new shortcut named Intake.</li><li>Add Find Health Samples. Type is Weight, sort by Start Date, latest first, limit 1.</li><li>Add Format Date. Set the date to the sample’s Start Date and the format to Custom: yyyy-MM-dd.</li><li>Add Text with the address below. Replace WEIGHT with the sample’s Value and DATE with the formatted date.</li><li>For body fat too, add another Find Health Samples with the type Body Fat Percentage, latest first, limit 1. Then add <b>&amp;bf=</b> and that sample’s Value to the end of the address.</li><li>Add Open URLs using that text.</li><li>Tap Share, then Add to Home Screen. Always open Intake from that icon.</li></ol><p class="card" style="overflow-wrap:anywhere;user-select:all;margin-top:10px">${esc(location.origin + location.pathname)}#w=WEIGHT&amp;d=DATE</p><p class="note">${s.hs ? 'Last synced ' + new Date(s.hs).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Not synced yet'}</p></details>${conn('Food databases', true, 'USDA and Open Food Facts')}<label>USDA key (free from fdc.nal.usda.gov)<input id="o-k" autocomplete="off" placeholder="${ukey() === 'DEMO_KEY' ? 'Using the shared demo key' : 'Your key is saved'}"></label>`
     : `${conn('Google Health', false, 'Connects in the web version')}${conn('Apple Health', false, 'Connects in the web version')}${conn('Your saved log', mode === 'on', mode === 'on' ? 'Private to your Claude account' : 'Not available in this view')}<p class="note">Claude doesn’t let this preview reach health apps. Refresh reloads your saved log here.</p>`}
 ${HOSTED ? '<p class="note">Pull down from the top of any screen to sync. Intake also syncs on your next tap once it’s been 2 hours. Google may show a window for a moment.</p>' : ''}<ul class="list">${setRow('wimp', 'Import from Block 1', 'Paste the data from your workout tracker')}</ul></section>
-<section class="sec"><h2>App</h2><div class="g2"><label>Weight unit<select id="o-u"><option value="lb">Pounds</option><option value="kg" ${s.unit === 'kg' ? 'selected' : ''}>Kilograms</option></select></label>${fld('o-b', 'Daily burn (kcal)', Math.round(D.burn))}</div><p class="note">Change your burn only if you know it’s off. It keeps adjusting from your log.</p><ul class="list">${setRow('bfset', 'Body fat pictures', bfKeys.length ? `${bfKeys.length} on this phone` : 'None added yet')}</ul></section>
+<section class="sec"><h2>App</h2><div class="g2"><label>Weight unit<select id="o-u"><option value="lb">Pounds</option><option value="kg" ${s.unit === 'kg' ? 'selected' : ''}>Kilograms</option></select></label>${fld('o-b', 'Daily burn (kcal)', Math.round(D.burn))}</div><p class="note">Change your burn only if you know it’s off. It keeps adjusting from your log.</p></section>
 <section class="sec"><h2>Your data</h2>${saver ? '<div class="g2"><button class="btn alt" data-act="backup">Back up</button><button class="btn alt" data-act="csv">Export CSV</button></div>' : ''}<label>Restore a backup<input id="o-f" type="file" accept="application/json,.json"></label>${HOSTED ? `<p class="note">Version ${VER}</p>` : ''}</section></div>`;
 };
 let busyR = false;
@@ -892,7 +861,7 @@ const ACT = {
   delentry: () => { const { id, x } = cur.a, d = st.date; close(); putDay(d, { e: { [id]: null } }); toast(`${x.n} removed`, () => putDay(d, { e: { [id]: x } })); },
   repeat: b => { const m = b.dataset.m; log(Object.values(S.days[E.add(st.date, -1)].e).filter(x => x && x.m === m && !x.x).map((x, i) => ({ ...x, t: Date.now() + i })), st.date, m); },
   full: b => putDay(st.date, { full: b.dataset.v === '1' }), w8: () => putDay(st.date, { water: ((S.days[st.date] || {}).water || 0) + 8 }), wadd: b => { putDay(st.date, { water: Math.max(0, ((S.days[st.date] || {}).water || 0) + +b.dataset.n) }); open('water'); }, wset: () => { const v = $('#wt').value; if (v !== '') putDay(st.date, { water: num(v) }); close(); },
-  water: () => open('water'), steps: () => open('steps'), weigh: b => open('weigh', { f: b.dataset.f }), bf: async b => { const d = b.dataset.d; await bfLoad(); open('bf', { d }); }, bfset: async () => { await bfLoad(); open('bfset'); }, bfclear: async () => { try { await bfStore('readwrite', s => s.clear()); await bfLoad(); close(); draw(true); toast('Pictures removed from this phone'); } catch (_) { toast('Those pictures couldn’t be removed. Try again.'); } }, weighday: b => open('weigh', { d: b.dataset.d }), weighins: () => open('weighins'), goal: () => open('goal'), mix: () => open('mix'), checkin: () => open('checkin'), settings: () => { location.hash = 'prefs'; }, refresh: () => refresh(),
+  water: () => open('water'), steps: () => open('steps'), weigh: b => open('weigh', { f: b.dataset.f }), bf: b => open('bf', { d: b.dataset.d }), weighday: b => open('weigh', { d: b.dataset.d }), weighins: () => open('weighins'), goal: () => open('goal'), mix: () => open('mix'), checkin: () => open('checkin'), settings: () => { location.hash = 'prefs'; }, refresh: () => refresh(),
   delw: b => { const d = b.dataset.d, w = S.weights[d]; save('weights', d, null, 'delete'); open('weighins'); toast('Weigh-in deleted', () => { save('weights', d, w); if (cur && cur.name === 'weighins') open('weighins'); }); },
   lookup: () => ask('lookup', A.q.trim().slice(0, 120)), estimate: () => A.text.trim() ? ask('describe', A.text.trim()) : $('#desc').focus(), stop: () => ctl && ctl.abort(), again: () => { A.items = []; A.note = ''; body(); },
   less: b => { const x = A.items[+b.dataset.i]; x.a = Math.max(.25, x.a - .25); body(); }, more: b => { A.items[+b.dataset.i].a += .25; body(); }, drop: b => { A.items.splice(+b.dataset.i, 1); body(); },
