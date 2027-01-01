@@ -35,7 +35,7 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 37; // keep in step with sw.js
+const VER = 38; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
 let checkApp = null;
 function updates() {
@@ -755,13 +755,14 @@ async function unzip(f) { // just enough to read pictures out of a .zip
 }
 let bfBusy = false;
 async function bfImport(files) {
-  if (bfBusy || !files.length) return; bfBusy = true; let n = 0, bad = 0; const say = t => { const e = $('#bf-s'); if (e) e.textContent = t; };
+  if (bfBusy || !files.length) return; bfBusy = true; let n = 0, bad = 0, skip = 0; // skip: extras such as "37.7", since numbers round up to whole pictures
+  const say = t => { const e = $('#bf-s'); if (e) e.textContent = t; };
   try {
     const L = []; say('Opening…'); for (const f of files) /\.zip$/i.test(f.name) ? L.push(...await unzip(f)) : L.push({ name: f.name, read: async () => f });
-    const P = L.map(x => { const b = x.name.split('/').pop(), m = b.match(/^(.*)\.(png|jpe?g|webp|heic)$/i), d = m && b[0] !== '.' && m[1].match(/(?:^|\D)(\d{1,2})(?=\D*$)/); return { ...x, pc: d ? +d[1] : 0, type: m ? 'image/' + m[2].toLowerCase().replace('jpg', 'jpeg') : '' }; }).filter(x => x.pc);
+    const P = L.map(x => { const b = x.name.split('/').pop(), m = b.match(/^(.*)\.(png|jpe?g|webp|heic)$/i), d = m && b[0] !== '.' && m[1].match(/(?:^|\D)(\d{1,2}(?:\.\d+)?)(?=\D*$)/); return { ...x, pc: d ? +d[1] : 0, type: m ? 'image/' + m[2].toLowerCase().replace('jpg', 'jpeg') : '' }; }).filter(x => x.pc && (x.pc % 1 === 0 || !++skip));
     if (!P.length) { say(''); return toast('No pictures with a percentage in their file name were found.'); }
     for (const x of P) { say(`Adding ${n + bad + 1} of ${P.length}…`); try { const b = await x.read(), u = await shrink(b.slice(0, b.size, x.type), 1400, .8); await bfStore('readwrite', s => s.put(u, x.pc)); n++; } catch (_) { bad++; } }
-    await bfLoad(); toast(n ? `${n} picture${n === 1 ? '' : 's'} added${bad ? `, ${bad} couldn’t be saved` : ''}` : 'Those pictures couldn’t be saved on this phone.');
+    await bfLoad(); toast(n ? `${n} picture${n === 1 ? '' : 's'} added${bad ? `, ${bad} couldn’t be saved` : ''}${skip ? `, ${skip} extra skipped` : ''}` : 'Those pictures couldn’t be saved on this phone.');
   } catch (_) { say(''); toast('That file couldn’t be opened. Choose the zip or the pictures themselves.'); }
   finally { bfBusy = false; draw(true); if (cur && (cur.name === 'bf' || cur.name === 'bfset')) open(cur.name, cur.a); }
 }
