@@ -35,7 +35,7 @@ function save(col, id, data, how = 'set') {
   const run = () => go().catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 700 + Math.random() * 600)).then(go); throw e; });
   return chain[key] = (chain[key] || Promise.resolve()).then(run).catch(() => toast('That change didn’t save. Check your connection and try again.')).finally(() => pend.splice(pend.indexOf(o), 1));
 }
-const VER = 38; // keep in step with sw.js
+const VER = 39; // keep in step with sw.js
 // Look for a new version on every open and return, then reload into it when nothing is being typed
 let checkApp = null;
 function updates() {
@@ -754,15 +754,15 @@ async function unzip(f) { // just enough to read pictures out of a .zip
   return out;
 }
 let bfBusy = false;
+const bfNum = t => +(t.match(/(?:^|[^\d.])(\d{1,2}(?:\.\d+)?)[\s_-]*(?:%|percent)/i) || t.match(/(?:^|[^a-z\d])(\d{1,2}(?:\.\d+)?)(?![a-z\d.])/i) || [])[1] || 0; // the percentage in a file name, ignoring digits inside codes like "8D06"
 async function bfImport(files) {
-  if (bfBusy || !files.length) return; bfBusy = true; let n = 0, bad = 0, skip = 0; // skip: extras such as "37.7", since numbers round up to whole pictures
-  const say = t => { const e = $('#bf-s'); if (e) e.textContent = t; };
+  if (bfBusy || !files.length) return; bfBusy = true; let n = 0, bad = 0; const say = t => { const e = $('#bf-s'); if (e) e.textContent = t; };
   try {
     const L = []; say('Opening…'); for (const f of files) /\.zip$/i.test(f.name) ? L.push(...await unzip(f)) : L.push({ name: f.name, read: async () => f });
-    const P = L.map(x => { const b = x.name.split('/').pop(), m = b.match(/^(.*)\.(png|jpe?g|webp|heic)$/i), d = m && b[0] !== '.' && m[1].match(/(?:^|\D)(\d{1,2}(?:\.\d+)?)(?=\D*$)/); return { ...x, pc: d ? +d[1] : 0, type: m ? 'image/' + m[2].toLowerCase().replace('jpg', 'jpeg') : '' }; }).filter(x => x.pc && (x.pc % 1 === 0 || !++skip));
+    const P = L.map(x => { const b = x.name.split('/').pop(), m = b.match(/^(.*)\.(png|jpe?g|webp|heic)$/i), ok = m && b[0] !== '.'; return { ...x, pc: ok ? bfNum(m[1]) : 0, type: m ? 'image/' + m[2].toLowerCase().replace('jpg', 'jpeg') : '' }; }).filter(x => x.pc);
     if (!P.length) { say(''); return toast('No pictures with a percentage in their file name were found.'); }
     for (const x of P) { say(`Adding ${n + bad + 1} of ${P.length}…`); try { const b = await x.read(), u = await shrink(b.slice(0, b.size, x.type), 1400, .8); await bfStore('readwrite', s => s.put(u, x.pc)); n++; } catch (_) { bad++; } }
-    await bfLoad(); toast(n ? `${n} picture${n === 1 ? '' : 's'} added${bad ? `, ${bad} couldn’t be saved` : ''}${skip ? `, ${skip} extra skipped` : ''}` : 'Those pictures couldn’t be saved on this phone.');
+    await bfLoad(); toast(n ? `${n} picture${n === 1 ? '' : 's'} added${bad ? `, ${bad} couldn’t be saved` : ''}` : 'Those pictures couldn’t be saved on this phone.');
   } catch (_) { say(''); toast('That file couldn’t be opened. Choose the zip or the pictures themselves.'); }
   finally { bfBusy = false; draw(true); if (cur && (cur.name === 'bf' || cur.name === 'bfset')) open(cur.name, cur.a); }
 }
@@ -770,9 +770,9 @@ const bfPick = () => `<label>Choose your zip or pictures<input id="bf-f" type="f
 const bfWire = () => { const f = $('#bf-f'); if (f) f.onchange = e => bfImport([...e.target.files]); };
 const bfAdd = `<div class="sf"><button class="btn alt" data-act="weigh" data-f="w-b">Add a reading</button></div>`;
 SH.bf = { tall: true, html: a => {
-  const v = (S.weights[a.d] || {}).bf || 0, up = Math.ceil(v), pc = a.pc = bfKeys.find(k => k >= up) || bfKeys[bfKeys.length - 1], t = top(`${n1(v)}% body fat`); // decimals round up
+  const v = (S.weights[a.d] || {}).bf || 0, up = Math.ceil(v), whole = bfKeys.filter(k => k % 1 === 0), pc = a.pc = bfKeys.find(k => k === +v) || whole.find(k => k >= up) || whole[whole.length - 1] || bfKeys.find(k => k >= v) || bfKeys[bfKeys.length - 1], t = top(`${n1(v)}% body fat`); // a picture for the exact number wins; otherwise decimals round up
   if (!pc) return `${t}<div class="sb"><p>Add your reference pictures once, and the one for your number will open here.</p>${bfPick()}</div>${bfAdd}`;
-  return `${t}<div class="sb bfp"><img id="bf-i" alt="Reference picture for ${pc}% body fat"><p class="note">${pc === up ? `${pc}% picture.` : pc > up ? `No ${up}% picture, so this is ${pc}%.` : `This is ${pc}%, your highest picture.`} People can look different at the same number.</p></div>${bfAdd}`;
+  return `${t}<div class="sb bfp"><img id="bf-i" alt="Reference picture for ${pc}% body fat"><p class="note">${pc === up || pc === +v ? `${pc}% picture.` : pc > up ? `No ${up}% picture, so this is ${pc}%.` : `This is ${pc}%, your highest picture.`} People can look different at the same number.</p></div>${bfAdd}`;
 }, init: a => { bfWire(); const i = $('#bf-i'); if (i) bfStore('readonly', s => s.get(a.pc)).then(u => { i.src = u; }).catch(() => toast('That picture couldn’t be opened. Add it again in Settings.')); } };
 SH.bfset = { html: () => `${top('Body fat pictures')}<div class="sb"><p>${bfKeys.length ? `${bfKeys.length} on this phone, from ${bfKeys[0]}% to ${bfKeys[bfKeys.length - 1]}%.` : 'None on this phone yet.'}</p>${bfPick()}</div>${bfKeys.length ? '<div class="sf"><button class="btn alt" data-act="bfclear">Remove all pictures</button></div>' : ''}`, init: bfWire };
 const pzRead = () => $('#pzf') ? { t: $('#pz-t').value.trim(), q: $('#pz-q').value.split('\n').map(x => x.trim()).filter(Boolean) } : {};
